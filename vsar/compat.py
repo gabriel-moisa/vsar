@@ -145,6 +145,9 @@ def report(folder=None, display_name=None):
     state, server = pipewire_status()
     rows.append((state, "PipeWire server", server))
     camera_issue = webcam.issue() or region_issue()
+    add(bool(shutil.which("v4l2-ctl")), "Camera controls",
+        "v4l2-ctl available" if shutil.which("v4l2-ctl") else
+        "Install v4l-utils for camera resolution and frame rate controls.")
     cameras = webcam.devices()
     add(not camera_issue and bool(cameras), "Webcam", camera_issue or
         (", ".join(cameras.values()) if cameras else "No V4L2 capture device detected"))

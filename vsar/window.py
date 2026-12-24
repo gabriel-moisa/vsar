@@ -234,6 +234,10 @@ class Window(Gtk.ApplicationWindow):
         return row
 
     @property
+    def frame_rate(self):
+        return FPS[self.fps.get_selected()]
+
+    @property
     def audio_only(self):
         return self.modes[self.video.get_selected()] == "None"
 
@@ -505,12 +509,14 @@ class Window(Gtk.ApplicationWindow):
         try:
             self.devices = audio_devices(self.system.get_active(), self.microphone.get_active(),
                                          self.output.selected, self.mic.selected)
-            self.recording = Recording(self.folder, FPS[self.fps.get_selected()],
+            self.recording = Recording(self.folder, self.frame_rate,
                                        self.devices, self.remote, self._started, self._finished,
                                        self.region, self.profiles[self.format.get_selected()],
                                        SEGMENTS[self.split.get_selected()],
                                        self._camera_device() if self.uses_camera else None,
-                                       self.panel.layout if self.uses_camera and not self.camera_only else None)
+                                       self.panel.layout if self.uses_camera and not self.camera_only else None,
+                                       resolution=self.panel.resolution if self.uses_camera else None,
+                                       fixed_rate=self.uses_camera and self.panel.fixed.get_active())
             self.timer = GLib.timeout_add(12000, self._timeout)
             self.recording.start()
         except (OSError, RuntimeError, ValueError, GLib.Error) as exc:
@@ -535,6 +541,11 @@ class Window(Gtk.ApplicationWindow):
         try:
             size, current = self.recording.progress()
             status = f"Part {current}" if self.recording.output.seconds else "Recording"
+            stats = self.recording.input_rate
+            if stats and stats.rate is not None:
+                status += f" · Camera {stats.rate:.1f} fps"
+                if stats.gaps:
+                    status += f" · {stats.gaps} missed"
             self.info.set_text(f"{status} · {GLib.format_size(size)}")
         except OSError:
             self.warning = "The recording file is no longer accessible."
@@ -576,9 +587,15 @@ class Window(Gtk.ApplicationWindow):
             else:
                 self.play.set_label("Open last recording")
                 message = f"Saved to {path.parent.name} · {path.name}"
-            self._idle(self.warning or message)
+            message = self.warning or message
+            stats = self.recording.input_rate
+            if stats and stats.gaps:
+                message += f" · {stats.gaps} camera frames missed. Try a lower resolution."
         else:
-            self._idle(error)
+            message = error
+        if self.recording.restore_failed:
+            message = (message or "") + " · Could not restore the camera frame rate setting."
+        self._idle(message)
 
     def quit(self, *_):
         self.closing = True

@@ -1,4 +1,4 @@
-"""Feed timestamped raw BGR/PCM through a pipe to the distribution's FFmpeg."""
+"""Feed timestamped raw video and PCM through a pipe to the distribution's FFmpeg."""
 import subprocess
 import tempfile
 
@@ -14,6 +14,19 @@ def supported():
     encoders = {line.split()[1] for line in result.stdout.splitlines()
                 if len(line.split()) >= 2}
     return {"libx264", "aac"} <= encoders
+
+
+def segment_options():
+    # FFmpeg 4.4 rejects the entire output if movie_timescale is supplied.
+    options = "use_editlist=1"
+    try:
+        details = subprocess.run(["ffmpeg", "-hide_banner", "-h", "muxer=mp4"],
+                                 capture_output=True, timeout=3, check=True)
+        if b"-movie_timescale " in details.stdout:
+            options += ":movie_timescale=48000"
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return options
 
 
 class Mp4Writer:
@@ -32,10 +45,9 @@ class Mp4Writer:
             command += [
                 "-force_key_frames", f"expr:gte(t,n_forced*{seconds})",
                 "-bf", "0", "-flags", "+cgop", "-segment_time_delta", str(0.5/fps),
-                # Preserve the AAC priming packet and subsequent audio offsets on
-                # a sample-accurate timeline, without delaying the video track.
+                # Preserve AAC priming and the audio offset of each part.
                 "-avoid_negative_ts", "disabled", "-segment_format_options",
-                "use_editlist=1:movie_timescale=48000", "-f", "segment", "-segment_format", "mp4",
+                segment_options(), "-f", "segment", "-segment_format", "mp4",
                 "-segment_time", str(seconds), "-segment_start_number", "1",
                 "-reset_timestamps", "1", path.name,
             ]

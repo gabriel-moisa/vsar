@@ -88,10 +88,30 @@ def check_space(folder):
         raise RuntimeError("Low disk space. Choose a folder with at least 512 MiB free.")
 
 
+def clock_legacy_screen(pad, info):
+    # PipeWire 0.3.48 may report both timestamps as zero on every frame.
+    # videorate can recover PTS alone, leaving matroskamux waiting on DTS
+    # and blocking audio. Stamp those raw frames before the first queue.
+    buf = info.get_buffer()
+    if buf.pts == 0 and buf.dts == 0:
+        now = pad.get_parent_element().get_current_running_time()
+        if now != Gst.CLOCK_TIME_NONE:
+            buf.pts = now
+            buf.dts = Gst.CLOCK_TIME_NONE
+    return Gst.PadProbeReturn.OK
+
+
 def configure_screen(pipeline, remote):
     fd, node, serial = remote
     source = pipeline.get_by_name("screen")
     source.set_property("fd", fd)
+    # With older PipeWire plugins the producer can run out of reusable
+    # buffers during repeated captures. Release each input frame promptly.
+    factory = source.get_factory()
+    if source.find_property("always-copy") and not factory.check_version(1, 2, 0):
+        source.set_property("always-copy", True)
+    if not factory.check_version(1, 0, 0):
+        source.get_static_pad("src").add_probe(Gst.PadProbeType.BUFFER, clock_legacy_screen)
     # Portal versions before v6 only return the node ID.
     if serial is not None and source.find_property("target-object"):
         source.set_property("target-object", str(serial))
@@ -162,7 +182,16 @@ def guard_final_frame(rate):
     rate.get_static_pad("src").add_probe(Gst.PadProbeType.BUFFER, frame)
 
 
-def build_pipeline(output, fps, devices, remote, region, profile, camera=None, layout=None):
+def skip_flac_header(pad, info):
+    # flacparse already supplies these headers through the negotiated caps.
+    # Older splitmuxsink releases reject untimed buffers on the reference pad.
+    buf = info.get_buffer()
+    if buf.pts == Gst.CLOCK_TIME_NONE and buf.has_flags(Gst.BufferFlags.HEADER):
+        return Gst.PadProbeReturn.DROP
+    return Gst.PadProbeReturn.OK
+
+
+def build_pipeline(output, fps, devices, remote, region, profile, camera=None, layout=None, resolution=None):
     if fps not in (15, 30, 60):
         raise ValueError("Invalid frame rate")
     threads = min(8, os.cpu_count() or 2)
@@ -189,7 +218,9 @@ def build_pipeline(output, fps, devices, remote, region, profile, camera=None, l
     if profile.encoder == "libx264":
         # One timestamped stream in memory, no intermediate recording on disk.
         sink = "matroskamux streamable=true name=mux ! fdsink name=file sync=false"
-        video = "video/x-raw,format=BGR"
+        # Avoid doubling the raw bandwidth for aligned webcam frames.
+        aligned = camera and layout is None and resolution and not any(i % 4 for i in resolution[:2])
+        video = "video/x-raw,format=I420" if aligned else "video/x-raw,format=BGR"
         audio_output = "audio/x-raw,format=S16LE,channels=2,rate=48000"
     else:
         if output.seconds:
@@ -214,8 +245,11 @@ def build_pipeline(output, fps, devices, remote, region, profile, camera=None, l
         primary = ("pipewiresrc name=screen do-timestamp=true ! queue max-size-buffers=4 "
                    f"max-size-bytes=0 {crop}")
         if camera:
-            primary = webcam.branch(primary, layout, fps)
-        launch.append(f"{primary} ! videorate name=rate "
+            primary = webcam.branch(primary, layout, fps, resolution)
+        # A camera can take a second to start. Avoid manufacturing a burst
+        # of duplicate frames for that time when there is no audio clock.
+        skip = "skip-to-first=true" if camera and layout is None and not devices else ""
+        launch.append(f"{primary} ! videorate name=rate {skip} "
                       f"! video/x-raw,framerate={fps}/1 ! videoconvert ! {video} ! queue ! mux.{video_pad}")
     if devices:
         launch.append(f"audiomixer name=mix ! {audio_output} ! queue ! mux.audio_0")
@@ -229,7 +263,11 @@ def build_pipeline(output, fps, devices, remote, region, profile, camera=None, l
         guard_final_frame(pipeline.get_by_name("rate"))
     if profile.encoder != "libx264":
         if output.seconds:
-            pipeline.get_by_name("mux").connect("muxer-added", continuation_muxer)
+            if profile.encoder == "flacenc":
+                pipeline.get_by_name("mux").get_static_pad("audio_0").add_probe(
+                    Gst.PadProbeType.BUFFER, skip_flac_header)
+            else:
+                pipeline.get_by_name("mux").connect("muxer-added", continuation_muxer)
             pipeline.get_by_name("mux").connect(
                 "format-location", lambda mux, index: str(output.path(index + 1)))
         else:
@@ -252,11 +290,14 @@ def configure_audio(pipeline, devices):
 
 class Recording:
     def __init__(self, folder, fps, devices, remote, started, finished,
-                 region=None, profile=PROFILES[0], segment_seconds=0, camera=None, layout=None):
+                 region=None, profile=PROFILES[0], segment_seconds=0, camera=None, layout=None,
+                 resolution=None, fixed_rate=False):
         self.started, self.finished = started, finished
         check_space(folder)
         self.output = Output(folder, profile.extension, segment_seconds)
-        self.writer = None
+        self.writer = self.input_rate = None
+        self.rate_lock = webcam.FixedRate(camera) if camera and fixed_rate else None
+        self.restore_failed = False
         screen = profile not in AUDIO_PROFILES and (not camera or layout is not None)
         self.sources = ["screen"] if screen else []
         if camera:
@@ -264,7 +305,9 @@ class Recording:
         self.sources.extend(f"audio{i}" for i in range(len(devices)))
         try:
             self.pipeline = build_pipeline(self.output, fps, devices, remote, region, profile,
-                                           camera, layout)
+                                           camera, layout, resolution)
+            if camera:
+                self.input_rate = webcam.InputRate(self.pipeline.get_by_name("camera"))
             if profile.encoder == "libx264":
                 self.writer = mp4.Mp4Writer(self.output.temp, fps, segment_seconds)
                 self.pipeline.get_by_name("file").set_property("fd", self.writer.fd)
@@ -277,6 +320,12 @@ class Recording:
         self.playing = False
 
     def start(self):
+        if self.rate_lock:
+            try:
+                self.rate_lock.enable()
+            except RuntimeError as exc:
+                self.finish(str(exc))
+                return
         if self.pipeline.set_state(Gst.State.PLAYING) == Gst.StateChangeReturn.FAILURE:
             self.finish("Could not start recording. Check the selected sources.")
 
@@ -318,6 +367,8 @@ class Recording:
         self.bus.remove_signal_watch()
         self.pipeline.set_state(Gst.State.NULL)
         self.pipeline = None
+        if self.rate_lock:
+            self.restore_failed = not self.rate_lock.restore()
         if self.writer:
             self.writer.finish(self._publish, error)
         else:

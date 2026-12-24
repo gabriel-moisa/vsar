@@ -2,5 +2,6 @@ Tests: installed
 Depends: @, desktop-file-utils
 Restrictions: superficial
 
-Test-Command: python3 -m unittest tests.test_segments
+Tests: segments
+Restrictions: allow-stderr
 Depends: @, ffmpeg, gstreamer1.0-plugins-good

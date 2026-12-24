@@ -1,6 +1,5 @@
 Source: vsar
 Section: video
-Priority: optional
 Maintainer: Gabriel Moisa <36522568+gabriel-moisa@users.noreply.github.com>
 Build-Depends:
  debhelper-compat (= 13),
@@ -13,7 +12,6 @@ Build-Depends:
  gstreamer1.0-plugins-base <!nocheck>,
  gstreamer1.0-plugins-good <!nocheck>
 Standards-Version: 4.7.4
-Rules-Requires-Root: no
 Homepage: https://github.com/gabriel-moisa/vsar
 Vcs-Git: https://github.com/gabriel-moisa/vsar.git
 Vcs-Browser: https://github.com/gabriel-moisa/vsar
@@ -36,6 +34,7 @@ Depends:
  pulseaudio-utils,
  xdg-desktop-portal
 Recommends:
+ v4l-utils,
  ffmpeg,
  pipewire-bin,
  xdg-desktop-portal-gnome | xdg-desktop-portal-kde | xdg-desktop-portal-wlr

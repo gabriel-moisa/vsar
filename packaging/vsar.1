@@ -1,4 +1,4 @@
-.TH VSAR 1 "December 2026" "VSAR 0.1.0" "User Commands"
+.TH VSAR 1 "December 2026" "VSAR 0.2.0" "User Commands"
 .SH NAME
 vsar \- record a screen, window or region and take screenshots
 .SH SYNOPSIS
@@ -15,6 +15,9 @@ Use Quit VSAR in the tray menu or Ctrl+Q in the window to save and exit.
 Choose Webcam for camera-only capture or enable the Webcam switch with a
 screen, window or area to include a movable camera overlay. Click the
 device name to choose a camera or adjust its position and size.
+Camera input lists supported sizes for the selected rate when v4l2-ctl
+is available. Fixed frame rate temporarily limits automatic exposure
+on supported cameras. Low light may darken the image.
 .PP
 Choose None under Video for audio only. Choose None for both audio
 devices to record silent video. With all three sources off, only

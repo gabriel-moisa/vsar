@@ -2,11 +2,9 @@
 # The application never needs root. Only APT performs the installation.
 set -eu
 cd "$(dirname "$0")"
-package="vsar_0.1.0-1~local1_all.deb"
+package="vsar_0.2.0-1_all.deb"
 if [ -f "./$package" ]; then
     file="./$package"
-elif [ -f "./vsar_0.1.0-1.local1_all.deb" ]; then
-    file="./vsar_0.1.0-1.local1_all.deb"
 elif [ -f "./dist/$package" ]; then
     file="./dist/$package"
 else

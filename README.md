@@ -11,12 +11,12 @@ Record a monitor, window, selected area, webcam or audio alone. Add a movable ca
 Download the `.deb` from [Releases](https://github.com/gabriel-moisa/vsar/releases) and run these commands from the download directory.
 
 ```sh
-sudo apt install ./vsar_0.1.0-1.local1_all.deb
+sudo apt install ./vsar_0.2.0-1_all.deb
 vsar --check
 vsar
 ```
 
-Alternatively, download and extract `vsar-0.1.0-installer.tar.gz`, enter the extracted folder and run `./install.sh`. The script uses APT to install the included package and resolve dependencies. Only installation needs administrator privileges.
+Alternatively, download and extract `vsar-0.2.0-installer.tar.gz`, enter the extracted folder and run `./install.sh`. The script uses APT to install the included package and resolve dependencies. Only installation needs administrator privileges.
 
 Launch **VSAR** from the applications menu or a terminal. To uninstall, run `sudo apt remove vsar`. Recordings and screenshots are kept. This project build is unsigned and distributed independently of the official Ubuntu archive. It adds no repositories or background services.
 
@@ -51,7 +51,11 @@ Use **Screenshot** or **Ctrl+S** with VSAR focused to save a PNG. The desktop sc
 - **Camera only** — Select **Webcam** under **Video**. Click the camera name to choose a device. No desktop sharing session is started.
 - **Screen with camera** — Choose Screen, Window or Area and turn on the **Webcam** switch. Click the camera name, drag the blue tile to its position and use **Size** to adjust it. The default is 25% of the video width, near the bottom right.
 - **While recording** — Click the camera name again to see the live camera preview. Drag or resize it in the layout window. The change is applied directly to the video. Close the layout window to keep recording. A full-screen capture can also include the controls, so keep them on another monitor or record a window.
-- **Device discovery** — The refresh button reads Linux V4L2 device metadata. The camera opens only when starting a recording with the camera enabled. VSAR accepts raw or Motion JPEG input up to 1920 × 1080 and prefers 1280 × 720 at the requested rate. Actual camera rates depend on the driver and hardware. Allow a moment for the first image to arrive before speaking. Check that the selected input is a color camera if a device exposes multiple video nodes.
+- **Camera input** — Click the camera name before recording. With `v4l-utils` installed, VSAR queries the selected device and lists exact sizes for 15, 30 or 60 fps. Changing the rate can reset an unsupported size to **Auto**. Auto prefers 1280 × 720 and negotiates up to 1080p. Manual choices can include 4K. Try MP4 H.264 for high resolutions.
+- **Fixed frame rate** — Off by default. Where supported, this temporarily prevents auto-exposure from slowing the camera. The image may darken. VSAR attempts to restore the previous setting when recording ends.
+- **Camera status** — The displayed rate measures incoming camera frames. A missed-frame count indicates gaps in the sequence reported by the driver. Reduce resolution or improve lighting if the camera cannot keep up. Allow time for the first image before speaking.
+
+Startup and device discovery read Linux device metadata. Opening camera settings can query the device without streaming images. Video capture begins when you start a recording with the camera enabled. If a device exposes multiple inputs, select the color camera.
 
 ### Audio
 
@@ -101,7 +105,7 @@ On Ubuntu GNOME install the system packages below. For other desktops choose the
 sudo apt install git python3-gi python3-gi-cairo gir1.2-dbusmenu-glib-0.4 \
   gir1.2-gtk-4.0 gir1.2-gdkpixbuf-2.0 gir1.2-gstreamer-1.0 \
   gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-pipewire \
-  pipewire pipewire-bin pulseaudio-utils ffmpeg xdg-desktop-portal xdg-desktop-portal-gnome
+  pipewire pipewire-bin pulseaudio-utils v4l-utils ffmpeg xdg-desktop-portal xdg-desktop-portal-gnome
 git clone https://github.com/gabriel-moisa/vsar.git
 cd vsar
 ./run.sh --check
@@ -114,13 +118,15 @@ For a local installer, follow the [build instructions](docs/ubuntu.md), then run
 
 Click **Compatibility** or run `vsar --check` from a graphical session. The report checks libraries, resources, storage, session type, portals, tray, camera metadata, audio devices and codecs without capturing media. The command checks the default folder. The window checks your current selection. A cross indicates a screen recording requirement failed and the command returns 1. An exclamation mark indicates an optional feature or inconclusive check.
 
-| Ubuntu packages on x86-64 | Python | GTK | GStreamer | Initial desktop capture tests |
+| Ubuntu packages on x86-64 | Python | GTK | GStreamer | Integration tests |
 | --- | --- | --- | --- | --- |
 | 22.04 LTS | 3.10 | 4.6 | 1.20 | 4 profiles |
 | 24.04 LTS | 3.12 | 4.14 | 1.24 | 5 profiles |
 | 26.04 LTS | 3.14 | 4.22 | 1.28 | 5 profiles |
 
-The earlier single-file tests used an Ubuntu 26.04 host, isolated older user spaces, a simulated portal and private PipeWire services. Ubuntu 22.04 used the older GTK folder chooser and lacked VP9 support in its MP4 muxer. Packaging, tray, webcam and split recording were tested on Ubuntu 26.04. Real desktop dialogs, drivers and physical audio routing still need testing on each target release.
+The VSAR 0.2.0 tests ran on Ubuntu 26.04, with isolated Ubuntu 22.04 and 24.04 libraries, Python and FFmpeg for the older releases. The integration suite used Xvfb, simulated portals and a tray host, and private PipeWire services on the host. It covered split capture, screenshots, the webcam overlay and audio-only recording. Real desktop dialogs, drivers and physical audio routing still need testing on each release.
+
+Ubuntu 22.04 uses the older GTK folder chooser and lacks VP9 in its MP4 muxer. H.264 in MP4 was available on all three configurations.
 
 - **Missing Screen or Window** — Check the desktop ScreenCast portal and PipeWire. The portal determines available source types. Restart VSAR after changing components.
 - **No camera image** — Refresh the camera list, check the privacy shutter and permissions, close other camera apps and try another capture node.
@@ -134,9 +140,13 @@ The earlier single-file tests used an Ubuntu 26.04 host, isolated older user spa
 ./tests/integration.sh
 ```
 
-Segment tests encode numbered frames and silent audio, decode each file independently and check frame order, keyframes, packet counts, sample totals and audio timing at each cut. The long test runs 605 seconds of media at 15 fps with two five-minute cuts for WebM VP9 and MP4 H.264 when available. It expects exactly 9,075 ordered video frames. Additional tests stop exactly on a boundary at 60 fps and verify the decoded sample count after splitting 605 seconds of audio-only Opus and FLAC.
+Segment tests encode numbered frames and silent audio, decode each file independently and check frame order,
+keyframes, packet counts, sample totals and audio timing at each cut. The long test runs 605 seconds of media
+at 15 fps with two five-minute cuts for WebM VP9 and MP4 H.264 when available. It expects exactly 9,075
+ordered video frames. Additional tests stop exactly on a boundary at 60 fps and verify the decoded sample
+count after splitting 605 seconds of audio-only Opus and FLAC.
 
-The integration script requires Xvfb, xauth, dbus-daemon, gstreamer1.0-tools, pipewire-pulse and WirePlumber with the policy profile. It uses private services, a virtual display, simulated desktop portals, a tray host, silent audio and test-pattern cameras. It checks placement by reading pixels from the decoded video. A separate hardware check used a Logitech BRIO at 720p30, with a virtual desktop and audio disabled.
+The integration script requires Xvfb, xauth, dbus-daemon, gstreamer1.0-tools, pipewire-pulse and WirePlumber with the policy profile. It uses private services, a virtual display, simulated desktop portals, a tray host, silent audio and test-pattern cameras. It checks placement by reading pixels from the decoded video. See the [hardware test notes](docs/testing.md) for separate Logitech BRIO measurements.
 
 When reporting a problem, include the Ubuntu release, session type, format, steps and relevant diagnostic lines. Remove private paths and device names from the report. [Open an issue](https://github.com/gabriel-moisa/vsar/issues).
 

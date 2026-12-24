@@ -14,6 +14,9 @@ class CameraPanel(Gtk.Window):
         self.parent_window = parent
         self.layout = webcam.Layout()
         self.devices = {}
+        self.modes = {}
+        self.resolutions = [None]
+        self.inspected = None
         self.timer = None
         self.origin = None
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14,
@@ -27,6 +30,19 @@ class CameraPanel(Gtk.Window):
         self.reload.connect("clicked", self.refresh)
         row.append(self.reload)
         box.append(row)
+        options = Gtk.Box(spacing=8)
+        options.append(Gtk.Label(label="Camera input", hexpand=True, xalign=0))
+        self.quality = Gtk.DropDown.new_from_strings(["Auto"])
+        self.quality.connect("notify::selected", self._quality_changed)
+        options.append(self.quality)
+        box.append(options)
+        self.fixed = Gtk.CheckButton(label="Fixed frame rate", visible=False,
+            tooltip_text="Temporarily stop auto-exposure from reducing the frame rate. "
+                         "The image may be darker in low light.")
+        box.append(self.fixed)
+        self.mode_info = Gtk.Label(wrap=True, xalign=0, max_width_chars=44)
+        box.append(self.mode_info)
+        parent.fps.connect("notify::selected", self._refresh_sizes)
         self.canvas = Gtk.DrawingArea(content_width=352, content_height=198)
         self.canvas.set_draw_func(self._draw)
         drag = Gtk.GestureDrag()
@@ -52,6 +68,7 @@ class CameraPanel(Gtk.Window):
 
     def refresh(self, *_):
         previous = self.selected
+        self.inspected = None
         self.devices = webcam.devices()
         self.selector.set_model(Gtk.StringList.new(list(self.devices.values()) or ["No camera detected"]))
         if previous in self.devices:
@@ -69,7 +86,51 @@ class CameraPanel(Gtk.Window):
         win.cam_label.set_text(name)
         win.cam_button.set_tooltip_text(name + " · Camera settings")
 
+        if self.get_visible() and win.state == "idle":
+            self._inspect()
+
+    def _inspect(self):
+        if self.inspected == self.selected and self.selected:
+            return
+        self.inspected = self.selected
+        self.modes, supported = webcam.capabilities(self.selected)
+        self.fixed.set_active(False)
+        self.fixed.set_visible(supported)
+        self._refresh_sizes(reset=True)
+
+    @property
+    def resolution(self):
+        idx = self.quality.get_selected()
+        return self.resolutions[idx] if idx < len(self.resolutions) else None
+
+    def _refresh_sizes(self, *_, reset=False):
+        previous = None if reset else self.resolution
+        fps = self.parent_window.frame_rate
+        modes = self.modes.get(fps, {})
+        sizes = sorted(modes, key=lambda pair: pair[0]*pair[1], reverse=True)
+        self.resolutions = [None] + [(w, h, modes[w, h]) for w, h in sizes]
+        self.quality.set_model(Gtk.StringList.new(["Auto"] + [f"{w} × {h}" for w, h in sizes]))
+        selected = previous[:2] if previous else None
+        self.quality.set_selected(1 + sizes.index(selected) if selected in sizes else 0)
+        self._quality_changed()
+        self.sync()
+
+    def _quality_changed(self, *_):
+        if self.resolution and self.resolution[0] > 2560:
+            text = "4K needs more CPU and disk space. Try H.264 and check the camera rate."
+        elif self.resolution:
+            text = "Camera input only. The overlay keeps the size of the selected desktop source."
+        elif len(self.resolutions) > 1:
+            text = "Auto prefers 1280 × 720. Available sizes depend on the selected frame rate."
+        elif not self.selected:
+            text = "Connect a camera and click Refresh."
+        else:
+            text = "No exact sizes detected. Auto will negotiate a compatible mode."
+        self.mode_info.set_text(text)
+
     def _show(self, *_):
+        if self.parent_window.state == "idle":
+            self._inspect()
         self.sync()
         self.timer = GLib.timeout_add(100, self._redraw)
 
@@ -87,6 +148,8 @@ class CameraPanel(Gtk.Window):
         self.solo = win.camera_only
         self.selector.set_sensitive(win.state == "idle")
         self.reload.set_sensitive(win.state == "idle")
+        self.quality.set_sensitive(win.state == "idle" and len(self.resolutions) > 1)
+        self.fixed.set_sensitive(win.state == "idle")
         self.controls.set_visible(not self.solo)
         self.canvas.set_cursor_from_name("default" if self.solo else "move")
         if win.state == "recording":

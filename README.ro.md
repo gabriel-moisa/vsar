@@ -8,10 +8,14 @@ Capturi de ecran și înregistrări video pentru Linux. Prima versiune vizează 
 
 ## Instalare și pornire
 
-**Pachet Ubuntu.** Pachetul este distribuit independent de arhiva oficială Ubuntu. Poți descărca arhiva de instalare din [Releases](https://github.com/gabriel-moisa/vsar/releases), o poți extrage și apoi poți rula `./install.sh` în folderul rezultat. Din proiectul cu pachetul construit, rulează `./install.sh`. Scriptul cere autorizare prin sudo și lasă APT să rezolve dependențele. Dacă ai descărcat doar fișierul .deb, deschide un terminal în folderul acestuia și rulează comanda de mai jos.
+**Pachet Ubuntu.** Pachetul este distribuit independent de arhiva oficială Ubuntu. Poți descărca arhiva de
+instalare din [Releases](https://github.com/gabriel-moisa/vsar/releases), o poți extrage și apoi poți rula
+`./install.sh` în folderul rezultat. Din proiectul cu pachetul construit, rulează `./install.sh`. Scriptul
+cere autorizare prin sudo și lasă APT să rezolve dependențele. Dacă ai descărcat doar fișierul .deb, deschide
+un terminal în folderul acestuia și rulează comanda de mai jos.
 
 ```sh
-sudo apt install ./vsar_0.1.0-1.local1_all.deb
+sudo apt install ./vsar_0.2.0-1_all.deb
 ```
 
 Pornește **VSAR** din meniu sau prin comanda `vsar`. Pentru diagnostic folosește `vsar --check`. Dezinstalarea cu `sudo apt remove vsar` păstrează capturile personale. Pachetul local nu adaugă depozite, nu pornește servicii proprii și nu instalează actualizări automate.
@@ -34,13 +38,15 @@ Apasă **Compatibility** în bara de sus sau rulează `./run.sh --check` din ses
 
 ### Configurații verificate pe x86-64
 
+[Rezultatele testelor cu Logitech BRIO](docs/testing.md) sunt disponibile în engleză.
+
 | Pachete Ubuntu | Python | GTK | GStreamer | Test de integrare |
 | --- | --- | --- | --- | --- |
 | 22.04 LTS | 3.10 | 4.6 | 1.20 | Trecut, 4 profiluri |
 | 24.04 LTS | 3.12 | 4.14 | 1.24 | Trecut, 5 profiluri |
 | 26.04 LTS | 3.14 | 4.22 | 1.28 | Trecut, 5 profiluri |
 
-Aceste teste acoperă versiunea inițială cu înregistrare într-un singur fișier, înainte de adăugarea installerului, a pictogramei din bară și a împărțirii automate. Pachetul, pictograma din bară, camera și împărțirea automată au fost testate pe Ubuntu 26.04. Testele au rulat pe o gazdă Ubuntu 26.04. Pentru 22.04 și 24.04, aplicația, bibliotecile și FFmpeg au rulat cu pachetele distribuției respective în medii izolate. Toate testele au folosit Xvfb, un portal simulat și servicii PipeWire de test ale gazdei. Aceste rezultate nu certifică dialogul de partajare, mixarea cu dispozitive fizice sau driverele fiecărei distribuții.
+Testele pentru VSAR 0.2.0 au rulat pe o gazdă Ubuntu 26.04, cu Python, bibliotecile și FFmpeg din 22.04 și 24.04 în medii izolate. Am folosit Xvfb, un portal și o bară de sistem simulate și servicii PipeWire private ale gazdei. Am verificat inclusiv împărțirea automată, capturile PNG, suprapunerea camerei și înregistrarea doar audio. Mai trebuie verificate dialogurile reale de partajare, mixarea cu dispozitive fizice și driverele fiecărei distribuții.
 
 Pe 22.04, VSAR folosește selectorul de foldere disponibil în GTK 4.6. [Gtk.FileDialog](https://docs.gtk.org/gtk4/class.FileDialog.html) este disponibil din GTK 4.10. Versiunea testată de `mp4mux` din 22.04 nu acceptă VP9 în MP4. Profilul MP4 cu H.264 și AAC funcționează pe toate cele trei configurații testate.
 
@@ -65,7 +71,10 @@ Comutatoarele audio reflectă opțiunea selectată. Reactivarea unui comutator r
 - Pentru a înregistra doar camera, alege **Webcam** pe rândul **Video**. În acest mod VSAR nu solicită acces la ecran.
 - Pentru un vlog, alege **Screen**, **Window** sau **Area**, apoi pornește comutatorul **Webcam**. Apasă pe numele camerei pentru a alege dispozitivul. În fereastra de configurare, trage dreptunghiul albastru și reglează **Size**. Implicit, imaginea apare în dreapta jos și ocupă 25% din lățimea înregistrării.
 - Poți muta și redimensiona imaginea în timpul filmării. Apasă din nou pe numele camerei pentru previzualizarea live. Închide fereastra de configurare pentru a continua filmarea. Dacă înregistrezi tot ecranul, comenzile pot apărea în video. Poți folosi un al doilea monitor sau modul **Window**.
-- Butonul de reîmprospătare citește lista dispozitivelor V4L2. Camera se deschide la începerea unei filmări pentru care ai activat-o. Sunt acceptate imagini brute sau Motion JPEG până la 1920 × 1080. Aplicația preferă 1280 × 720 la frecvența selectată. Unele dispozitive apar cu mai multe intrări. Așteaptă prima imagine înainte de a vorbi. La testarea camerei Logitech BRIO la 720p și 30 fps, pornirea a durat aproximativ o secundă.
+- **Camera input** — Apasă pe numele camerei înainte de filmare. Cu `v4l-utils` instalat, VSAR interoghează dispozitivul și afișează rezoluțiile disponibile la 15, 30 sau 60 fps. Schimbarea frecvenței poate readuce selecția la **Auto**. Modul automat preferă 1280 × 720 și negociază până la 1080p. Manual poți selecta și 4K, dacă dispozitivul permite. Pentru 4K încearcă MP4 H.264.
+- **Fixed frame rate** — Opțiunea este oprită implicit. Pe camerele compatibile, împiedică temporar expunerea automată să reducă frecvența. Imaginea poate fi mai întunecată. La oprire, VSAR încearcă să restabilească setarea anterioară.
+- În timpul filmării, VSAR afișează frecvența măsurată la intrarea camerei și semnalează golurile în numerotarea cadrelor raportate de driver. Dacă apar pierderi, încearcă o rezoluție mai mică sau lumină suplimentară.
+- La pornire, VSAR citește metadatele Linux. Panoul de configurare poate interoga dispozitivul fără să pornească filmarea. Așteaptă prima imagine înainte de a vorbi.
 - Dacă imaginea lipsește, verifică obturatorul, permisiunile și dacă altă aplicație folosește camera. Încearcă altă intrare video.
 
 ## Pictograma din bara de sistem
@@ -120,17 +129,26 @@ Pe Ubuntu cu GNOME, verifică mai întâi `./run.sh --check`. Lista următoare i
 ```sh
 sudo apt install python3-gi python3-gi-cairo gir1.2-dbusmenu-glib-0.4 gir1.2-gtk-4.0 gir1.2-gdkpixbuf-2.0 \
   gir1.2-gstreamer-1.0 gstreamer1.0-plugins-base gstreamer1.0-plugins-good \
-  gstreamer1.0-pipewire pipewire pipewire-bin pulseaudio-utils ffmpeg \
+  gstreamer1.0-pipewire pipewire pipewire-bin pulseaudio-utils v4l-utils ffmpeg \
   xdg-desktop-portal xdg-desktop-portal-gnome
 ```
 
 ## Verificare
 
-`/usr/bin/python3 -m unittest tests.test_segments` verifică împărțirea cu imagine de test și sunet silențios. Include o secvență accelerată de 605 secunde cu părți de 300 de secunde, pentru WebM VP9 și MP4 H.264 când acestea sunt disponibile. Testul verifică ordinea tuturor celor 9.075 de cadre numerotate, cadrele-cheie, numărul de pachete audio, eșantioanele decodate și sincronizarea la fiecare tăietură. Există și o probă la 60 fps cu oprire exact pe limita dintre segmente. Testul necesită FFmpeg.
+`/usr/bin/python3 -m unittest tests.test_segments` verifică împărțirea cu imagine de test și sunet silențios.
+Include o secvență accelerată de 605 secunde cu părți de 300 de secunde, pentru WebM VP9 și MP4 H.264 când
+acestea sunt disponibile. Testul verifică ordinea tuturor celor 9.075 de cadre numerotate, cadrele-cheie,
+numărul de pachete audio, eșantioanele decodate și sincronizarea la fiecare tăietură. Există și o probă la 60
+fps cu oprire exact pe limita dintre segmente. Testul necesită FFmpeg.
 
 Din directorul proiectului, rulează `/usr/bin/python3 -m unittest tests.test_compat` pentru verificările de compatibilitate și `./tests/integration.sh` pentru integrare. Testul de integrare folosește pe gazdă și `pipewire-pulse`, `wireplumber` cu profilul policy, `gstreamer1.0-tools`, `dbus-daemon`, `xvfb` și `xauth`.
 
-Testul pornește un afișaj virtual și instanțe private D-Bus, PipeWire și WirePlumber. Simulează portalul, furnizează o imagine în mișcare și dispozitive audio virtuale silențioase. Controlează interfața GTK și verifică fișierele cu ffprobe și FFmpeg. Verifică pictograma din bară, ascunderea ferestrei, salvarea la ieșire și poziția camerei virtuale în fișierul rezultat. Acoperă captura PNG, anularea, alegerea surselor, decuparea, numărătoarea inversă, cele trei frecvențe video, profilurile disponibile, mixarea, captura fără audio, oprirea din portal și limita de spațiu.
+Testul pornește un afișaj virtual și instanțe private D-Bus, PipeWire și WirePlumber. Simulează portalul,
+furnizează o imagine în mișcare și dispozitive audio virtuale silențioase. Controlează interfața GTK și
+verifică fișierele cu ffprobe și FFmpeg. Verifică pictograma din bară, ascunderea ferestrei, salvarea la
+ieșire și poziția camerei virtuale în fișierul rezultat. Acoperă captura PNG, anularea, alegerea surselor,
+decuparea, numărătoarea inversă, cele trei frecvențe video, profilurile disponibile, mixarea, captura fără
+audio, oprirea din portal și limita de spațiu.
 
 În mediul de test, FFmpeg 8.0.1 a raportat uneori `Error parsing Opus packet header` la sfârșitul fișierelor WebM și MKV. La verificarea detaliată, FFmpeg a decodat toate pachetele audio ale fișierului MKV analizat și a raportat zero erori de decodare. GStreamer a redat fluxul în modul de test fără erori.
 

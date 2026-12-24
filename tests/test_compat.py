@@ -3,7 +3,7 @@ import os
 from pathlib import Path
 import tempfile
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from vsar import compat, media
 
@@ -64,3 +64,60 @@ class Compatibility(unittest.TestCase):
                 self.assertGreaterEqual(min(x, y), 0)
                 self.assertLessEqual(x + w, frame[0])
                 self.assertLessEqual(y + h, frame[1])
+
+    def test_legacy_screen_clock(self):
+        buffer = media.Gst.Buffer.new()
+        info, pad = Mock(), Mock()
+        info.get_buffer.return_value = buffer
+        pad.get_parent_element.return_value.get_current_running_time.return_value = 120000000
+        for pts, dts in [(0, 0), (0, media.Gst.CLOCK_TIME_NONE), (50000000, 0)]:
+            buffer.pts, buffer.dts = pts, dts
+            self.assertEqual(media.clock_legacy_screen(pad, info), media.Gst.PadProbeReturn.OK)
+            expected = (120000000, media.Gst.CLOCK_TIME_NONE) if pts == dts == 0 else (pts, dts)
+            self.assertEqual((buffer.pts, buffer.dts), expected)
+
+    def test_exact_camera_modes(self):
+        from vsar import webcam
+        modes = webcam.parse_modes("""
+            [0]: 'MJPG'
+                Size: Discrete 1920x1080
+                    Interval: Discrete 0.017s (60.000 fps)
+                    Interval: Discrete 0.033s (30.000 fps)
+                Size: Discrete 3840x2160
+                    Interval: Discrete 0.033s (30.000 fps)
+            [1]: 'YUYV'
+                Size: Discrete 1920x1080
+                    Interval: Discrete 0.033s (30.000 fps)
+            [2]: 'H264'
+                Size: Discrete 1920x1080
+                    Interval: Discrete 0.033s (30.000 fps)
+        """)
+        self.assertEqual(modes[30][1920, 1080], {"YUYV", "MJPG"})
+        self.assertEqual(modes[60], {(1920, 1080): {"MJPG"}})
+        caps = webcam.source(30, (3840, 2160, modes[30][3840, 2160]))
+        self.assertIn("image/jpeg,width=3840,height=2160,framerate=30/1", caps)
+        self.assertNotIn("1280", caps)
+        with patch.dict(os.environ, PATH=""):
+            self.assertEqual(webcam.capabilities("/dev/test"), ({}, False))
+
+    def test_restore_frame_rate_only_on_same_device(self):
+        from vsar import webcam
+        key = "exposure_dynamic_framerate"
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "camera"
+            path.touch()
+            with patch.object(webcam, "_control", return_value=key + ": 1") as control:
+                lock = webcam.FixedRate(path)
+                lock.enable()
+                control.assert_called_with(path, "-c", key + "=0")
+                self.assertTrue(lock.restore())
+                control.assert_called_with(path, "-c", key + "=1")
+                lock.enable()
+                path.rename(path.with_suffix(".old"))
+                path.touch()
+                self.assertFalse(lock.restore())
+                control.assert_called_with(path, "-c", key + "=0")
+            with patch.object(webcam, "_control", return_value=key + ": 0") as control:
+                lock.enable()
+                self.assertTrue(lock.restore())
+                control.assert_called_once_with(path, "-C", key)

@@ -133,7 +133,7 @@ class Segments(unittest.TestCase):
             self.assertEqual(path.name, f"VSAR-{index:05d}.{profile.extension}")
             data = json.loads(subprocess.check_output([
                 "ffprobe", "-v", "error", "-show_frames", "-of", "json",
-                "-show_entries", "frame=media_type,key_frame,nb_samples,pts_time", path]))
+                "-show_entries", "frame=media_type,key_frame,nb_samples,best_effort_timestamp_time", path]))
             video = [f for f in data["frames"] if f["media_type"] == "video"]
             audio = [f for f in data["frames"] if f["media_type"] == "audio"]
             self.assertTrue(audio)
@@ -145,7 +145,7 @@ class Segments(unittest.TestCase):
             if index > 1:
                 # The next packet may straddle a keyframe. Its start time on
                 # the global clock must agree with the decoded sample count.
-                start = frames * 48000 / fps + float(audio[0]["pts_time"]) * 48000
+                start = frames * 48000 / fps + float(audio[0]["best_effort_timestamp_time"]) * 48000
                 self.assertAlmostEqual(start, samples, delta=48, msg=path.name)
             numbers.extend(decode_numbers(path))
             frames += len(video)
