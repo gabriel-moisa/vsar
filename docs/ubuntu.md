@@ -1,6 +1,12 @@
 # Getting VSAR into Ubuntu
 
-[VSAR 0.2.0](https://github.com/gabriel-moisa/vsar/releases/tag/v0.2.0) is an independent, unsigned project build. You can install it with APT from the downloaded file. The Ubuntu archive has its own review and publication process. Debian acknowledged [ITP #1158935](https://bugs.debian.org/1158935) on 24 December 2026. This announces the packaging work. Acceptance into the archive requires a separate review.
+[VSAR 0.2.0](https://github.com/gabriel-moisa/vsar/releases/tag/v0.2.0) is an independent, unsigned project build. You can install it with APT from the downloaded file. The Ubuntu archive has its own review and publication process.
+
+## Submission status on 24 December 2026
+
+Debian acknowledged [ITP #1158935](https://bugs.debian.org/1158935). The signed source package [vsar 0.2.0-1](https://mentors.debian.net/package/vsar/) is available for review on Debian Mentors. Debian registered [sponsorship request #1158943](https://bugs.debian.org/1158943) and forwarded it to Debian Mentors. A Debian developer can review the submission and sponsor its upload. Debian archive acceptance and Ubuntu availability are still pending.
+
+Upload #2 corresponds to [packaging commit b4f561f](https://github.com/gabriel-moisa/vsar/commit/b4f561f4952ffecbbbf52de4f153745dbf2682b1). Both uploads have the same version. The SHA-256 digest of the signed source description for upload #2 is `71c889de3401d11bd2aec8ff5daa15b0c5a4dea4bf8ee48f76048151fd358f4d`. The original tarball is unchanged. The experimental Lintian tag on `debian/watch` concerns signature checking for upstream downloads.
 
 ## Build and inspect
 
@@ -51,7 +57,7 @@ Rebuild the resulting `.dsc` in Debian unstable, run Lintian on the source and b
 
 1. Recheck the [Debian archive](https://packages.debian.org/search?keywords=vsar), [WNPP](https://www.debian.org/devel/wnpp/), [Ubuntu archive](https://launchpad.net/ubuntu/+source/vsar) and [Launchpad reports](https://bugs.launchpad.net/ubuntu/+bugs?field.searchtext=vsar). Coordinate with any existing maintainer.
 2. Choose a maintainer who will handle public bug reports and new releases. Use their monitored email in `debian/control` and `debian/changelog`. The GitHub release uses a noreply commit identity. The Debian packaging branch uses the public ITP contact.
-3. On Debian, run `reportbug wnpp` and select **ITP** if taking responsibility for packaging. Choose **RFP** if requesting a volunteer instead. Use the [draft descriptions](packaging-request.md) and retain the public report number.
+3. On Debian, run `reportbug wnpp` and select **ITP** if taking responsibility for packaging. Choose **RFP** if requesting a volunteer instead. For VSAR, follow the [existing report](packaging-request.md).
 4. For a Debian upload, review copyright, dependencies and versions. Set the changelog target to `unstable`, add `Closes: #NNNNNN` with the actual ITP number and update the signature and date. Keep the upstream tarball unchanged. Run a clean build against Debian unstable, Lintian, AppStream checks and autopkgtest. The [Debian branch](https://github.com/gabriel-moisa/vsar/tree/debian/latest) carries the ITP number in the initial changelog.
 5. Produce a signed source upload including the original tarball. Follow [Debian Mentors](https://mentors.debian.net/intro-maintainers/) to request review and sponsorship if needed. The sponsor can upload to Debian for NEW review.
 6. After acceptance in Debian unstable, follow the [Ubuntu new package process](https://ubuntu.com/project/docs/how-ubuntu-is-made/processes/new-packages/). Ubuntu normally syncs new packages before Debian Import Freeze. Later syncs require a request and review. Migration and availability on older LTS releases are separate decisions.
