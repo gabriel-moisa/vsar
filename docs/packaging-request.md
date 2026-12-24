@@ -1,6 +1,6 @@
 # VSAR packaging requests
 
-Debian has registered [ITP #1158935](https://bugs.debian.org/1158935) and [sponsorship request #1158943](https://bugs.debian.org/1158943). Follow the [submission status](ubuntu.md#submission-status-on-24-december-2026) and use the existing reports for follow-up.
+Debian closed [ITP #1158935](https://bugs.debian.org/1158935) and [sponsorship request #1158943](https://bugs.debian.org/1158943). See the [submission history](ubuntu.md#submission-status-on-24-december-2026) for the review outcome.
 
 ## Debian WNPP
 
@@ -10,7 +10,7 @@ ITP subject
 ITP: vsar -- desktop screen recorder and screenshot tool
 ```
 
-The maintainer is seeking review of the [signed Debian source package](https://mentors.debian.net/package/vsar/).
+The original request covered the [signed source package on Debian Mentors](https://mentors.debian.net/package/vsar/).
 
 | Field | Value |
 | --- | --- |
