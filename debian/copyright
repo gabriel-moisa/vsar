@@ -1,5 +1,6 @@
 Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
 Upstream-Name: VSAR
+Upstream-Contact: Gabriel Moisa <gabriel.moisa@hotmail.com>
 Source: https://github.com/gabriel-moisa/vsar
 
 Files: *

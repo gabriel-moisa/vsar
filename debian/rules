@@ -4,8 +4,10 @@
 	dh $@
 
 override_dh_auto_test:
+ifeq (,$(filter nocheck,$(DEB_BUILD_OPTIONS)))
 	desktop-file-validate packaging/io.github.gabriel_moisa.vsar.desktop
 	PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m unittest tests.test_compat
+endif
 
 override_dh_python3:
 	dh_python3 /usr/share/vsar

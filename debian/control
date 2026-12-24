@@ -1,5 +1,6 @@
 Source: vsar
 Section: video
+Priority: optional
 Maintainer: Gabriel Moisa <gabriel.moisa@hotmail.com>
 Build-Depends:
  debhelper-compat (= 13),
