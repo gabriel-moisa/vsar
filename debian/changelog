@@ -2,6 +2,7 @@ vsar (0.1.0-1~local1) UNRELEASED; urgency=medium
 
   * Initial local package with desktop launcher and resource checks.
   * Include system tray controls and recording status.
+  * Support audio-only WebM Opus and Matroska FLAC recordings.
   * Add webcam recording and movable picture-in-picture.
   * Support numbered segments for long screen recordings.
 

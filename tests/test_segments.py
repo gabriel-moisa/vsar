@@ -53,6 +53,11 @@ class Segments(unittest.TestCase):
             self.assertEqual(out.path(1).with_suffix("").read_bytes(), b"finished")
             self.assertEqual(out.path(2).read_bytes(), b"partial")
 
+    def test_audio_only_segments(self):
+        for profile in media.available_audio_profiles():
+            with self.subTest(profile=profile.title), tempfile.TemporaryDirectory() as root:
+                self.capture(Path(root), profile, seconds=605, split=300)
+
     def test_all_profiles(self):
         for profile in media.available_profiles():
             with self.subTest(profile=profile.title), tempfile.TemporaryDirectory(prefix="VSAR 50% ") as root:
@@ -96,14 +101,20 @@ class Segments(unittest.TestCase):
                 patch.object(media, "configure_audio"):
             rec = media.Recording(root, fps, ["dummy"], None, lambda: None, done,
                                   profile=profile, segment_seconds=split)
-        numbered_video(rec.pipeline.get_by_name("screen"), video_frames, fps)
+        audio_only = profile in media.AUDIO_PROFILES
+        if audio_only:
+            self.assertIsNone(rec.pipeline.get_by_name("screen"))
+            self.assertIsNone(rec.pipeline.get_by_name("camera"))
+        else:
+            numbered_video(rec.pipeline.get_by_name("screen"), video_frames, fps)
         emitted = []
 
         def count_frame(pad, info):
             emitted.append(info.get_buffer().pts)
             return Gst.PadProbeReturn.OK
-        rec.pipeline.get_by_name("rate").get_static_pad("src").add_probe(
-            Gst.PadProbeType.BUFFER, count_frame)
+        if not audio_only:
+            rec.pipeline.get_by_name("rate").get_static_pad("src").add_probe(
+                Gst.PadProbeType.BUFFER, count_frame)
         timeout = GLib.timeout_add_seconds(90, loop.quit)
         rec.start()
         if not results:
@@ -124,9 +135,13 @@ class Segments(unittest.TestCase):
                 "ffprobe", "-v", "error", "-show_frames", "-of", "json",
                 "-show_entries", "frame=media_type,key_frame,nb_samples,pts_time", path]))
             video = [f for f in data["frames"] if f["media_type"] == "video"]
-            self.assertEqual(video[0]["key_frame"], 1)
             audio = [f for f in data["frames"] if f["media_type"] == "audio"]
             self.assertTrue(audio)
+            if audio_only:
+                self.assertFalse(video)
+                samples += sum(f["nb_samples"] for f in audio)
+                continue
+            self.assertEqual(video[0]["key_frame"], 1)
             if index > 1:
                 # The next packet may straddle a keyframe. Its start time on
                 # the global clock must agree with the decoded sample count.
@@ -138,6 +153,9 @@ class Segments(unittest.TestCase):
             packets += int(subprocess.check_output([
                 "ffprobe", "-v", "error", "-select_streams", "a", "-count_packets",
                 "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", path]))
+        if audio_only:
+            self.assertEqual(samples, audio_samples)
+            return
         print(profile.title, len(paths), frames, packets, samples, flush=True)
         self.assertEqual(len(emitted), video_frames)
         self.assertEqual(frames, len(emitted))

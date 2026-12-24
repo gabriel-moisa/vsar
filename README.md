@@ -1,6 +1,6 @@
 # VSAR — Video Screen and Audio Recorder for Linux
 
-Record a monitor, window, selected area or webcam. Add a movable camera overlay, mix microphone and system audio, and take PNG screenshots while recording. VSAR is a free GTK 4 desktop application for Linux, with Ubuntu GNOME as its primary target. Captures stay on your computer.
+Record a monitor, window, selected area, webcam or audio alone. Add a movable camera overlay, mix microphone and system audio, and take PNG screenshots while recording. VSAR is a free GTK 4 desktop application for Linux, with Ubuntu GNOME as its primary target. Captures stay on your computer.
 
 [Download VSAR](https://github.com/gabriel-moisa/vsar/releases) · [Ghid în română](README.ro.md) · [Ubuntu packaging](docs/ubuntu.md) · [MIT license](LICENSE)
 
@@ -11,7 +11,7 @@ Record a monitor, window, selected area or webcam. Add a movable camera overlay,
 Download the `.deb` from [Releases](https://github.com/gabriel-moisa/vsar/releases) and run these commands from the download directory.
 
 ```sh
-sudo apt install ./vsar_0.1.0-1~local1_all.deb
+sudo apt install ./vsar_0.1.0-1.local1_all.deb
 vsar --check
 vsar
 ```
@@ -19,6 +19,23 @@ vsar
 Alternatively, download and extract `vsar-0.1.0-installer.tar.gz`, enter the extracted folder and run `./install.sh`. The script uses APT to install the included package and resolve dependencies. Only installation needs administrator privileges.
 
 Launch **VSAR** from the applications menu or a terminal. To uninstall, run `sudo apt remove vsar`. Recordings and screenshots are kept. This project build is unsigned and distributed independently of the official Ubuntu archive. It adds no repositories or background services.
+
+## Choose what to record
+
+Each source has a **None** option. The audio switches mirror the selections. Turning a switch back on restores the previous device.
+
+| Goal | Video | System audio | Microphone |
+| --- | --- | --- | --- |
+| Video without sound | Screen, Window, Area or Webcam | None | None |
+| Screen with narration | Screen, Window or Area | None | Default or a device |
+| System sound only | None | Default or a device | None |
+| Microphone only | None | None | Default or a device |
+| Mixed audio only | None | Default or a device | Default or a device |
+| Screenshots only | None | None | None |
+
+With all sources set to **None**, **Start recording** is disabled both in the window and in the tray. Screenshots remain available.
+
+For **audio only**, select **None** under Video. VSAR skips the screen sharing dialog and camera. Choose compact **WebM · Opus** at 96 kbit/s (about 0.72 MB/min at target rate) or **MKA · FLAC** for lossless compression of the mixed stereo signal. The countdown, output folder, tray controls and automatic splitting work in both modes.
 
 ## First recording
 
@@ -72,7 +89,7 @@ VSAR checks free space before starting and every half second while recording. Be
 
 ### Long recordings
 
-**Auto split** defaults to **Single file**. Choose 5, 15, 30 or 60 minutes to create numbered parts in a private session folder. The same capture session and encoders run across every boundary. Each part starts with a keyframe, so duration is approximate. Completed files become available during recording. Splitting does not reduce total disk usage.
+**Auto split** defaults to **Single file**. Choose 5, 15, 30 or 60 minutes to create numbered parts in a private session folder. The same capture session and encoders run across every boundary. Each video part starts with a keyframe, so duration is approximate. Completed files become available during recording. Splitting does not reduce total disk usage.
 
 Use WebM for the closest match to the original audio duration. MP4 may include codec padding. A player opening separate files can pause between them. The continuity tests below check the actual decoded media. Hardware overload, device disconnection and power loss can still interrupt capture.
 
@@ -117,7 +134,7 @@ The earlier single-file tests used an Ubuntu 26.04 host, isolated older user spa
 ./tests/integration.sh
 ```
 
-Segment tests encode numbered frames and silent audio, decode each file independently and check frame order, keyframes, packet counts, sample totals and audio timing at each cut. The long test runs 605 seconds of media at 15 fps with two five-minute cuts for WebM VP9 and MP4 H.264 when available. It expects exactly 9,075 ordered video frames. Additional tests stop exactly on a boundary at 60 fps.
+Segment tests encode numbered frames and silent audio, decode each file independently and check frame order, keyframes, packet counts, sample totals and audio timing at each cut. The long test runs 605 seconds of media at 15 fps with two five-minute cuts for WebM VP9 and MP4 H.264 when available. It expects exactly 9,075 ordered video frames. Additional tests stop exactly on a boundary at 60 fps and verify the decoded sample count after splitting 605 seconds of audio-only Opus and FLAC.
 
 The integration script requires Xvfb, xauth, dbus-daemon, gstreamer1.0-tools, pipewire-pulse and WirePlumber with the policy profile. It uses private services, a virtual display, simulated desktop portals, a tray host, silent audio and test-pattern cameras. It checks placement by reading pixels from the decoded video. A separate hardware check used a Logitech BRIO at 720p30, with a virtual desktop and audio disabled.
 

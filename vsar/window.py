@@ -13,7 +13,7 @@ from . import compat, portal, webcam
 from .camera_panel import CameraPanel
 from .audio import audio_devices
 from .devices import DeviceMenu
-from .media import available_profiles, Preview, Recording, check_space, missing_elements
+from .media import available_audio_profiles, available_profiles, Preview, Recording, check_space, missing_elements
 from .portal import ScreenCast, Screenshot
 from .screenshot import save_png
 from .tray import Tray
@@ -44,15 +44,15 @@ class Window(Gtk.ApplicationWindow):
             cast, _ = portal.capabilities()
         self.modes = compat.video_modes(cast)
         self.cursor_modes = cast.get("AvailableCursorModes", 0)
-        self.video_problem = None
+        self.video_profiles = available_profiles()
+        self.audio_profiles = available_audio_profiles()
         self.sound_problem = compat.audio_issue()
         if missing_elements("pipewiresrc"):
             self.modes = []
         self.camera_problem = webcam.issue() or compat.region_issue()
         if not self.camera_problem:
             self.modes.append("Webcam")
-        if not self.modes:
-            self.video_problem = "Video capture unavailable. Check compatibility for details."
+        self.modes.append("None")
         self.portal = self.recording = self.last = None
         self.closing = False
         self.shot = self.last_png = None
@@ -62,9 +62,8 @@ class Window(Gtk.ApplicationWindow):
         self.warning = None
         self.connect("close-request", self._close)
         self._layout()
-        if not self.profiles:
-            self.video_problem = "No recording format available. Check compatibility for details."
         self.tray = None
+        self._mode_changed()
         self._idle()
         self.tray = Tray(self)
         quit_action = Gio.SimpleAction.new("quit", None)
@@ -113,18 +112,16 @@ class Window(Gtk.ApplicationWindow):
             propagate_natural_height=True)
         body.append(settings_scroll)
         self.video = Gtk.DropDown.new_from_strings(self.modes or ["Unavailable"])
-        self.video.set_tooltip_text("Choose a display or window when you start. For an area, select a display first.")
+        self.video.set_tooltip_text("Choose a video source or None for audio only.")
         self.fps = Gtk.DropDown.new_from_strings([f"{n} fps" for n in FPS])
         self.fps.set_selected(1)
         video = Gtk.Box(spacing=6)
         video.append(self.video)
         video.append(self.fps)
         self._row("video-display-symbolic", "Video", video)
-        self.profiles = available_profiles()
-        self.format = Gtk.DropDown.new_from_strings([p.title for p in self.profiles] or ["Unavailable"])
-        self.format.set_tooltip_text(
-            "Compact WebM VP9 uses about 13 MB/min at the target bitrate with audio. "
-            "Actual size varies by content. Choose MP4 with H.264 and AAC for compatibility.")
+        self.profiles = None
+        self.saved_format = {True: 0, False: 0}
+        self.format = Gtk.DropDown()
         self._row("video-x-generic-symbolic", "Format", self.format)
         self.cam_switch = Gtk.Switch(valign=Gtk.Align.CENTER, tooltip_text="Record picture-in-picture")
         self.cam_switch.update_property([Gtk.AccessibleProperty.LABEL], ["Webcam overlay"])
@@ -146,6 +143,8 @@ class Window(Gtk.ApplicationWindow):
         self.microphone = Gtk.Switch()
         self.mic = self._audio_row("audio-input-microphone-symbolic", "Microphone",
                                    "source", self.microphone)
+        self.system.connect("notify::active", self._mode_changed)
+        self.microphone.connect("notify::active", self._mode_changed)
         self.delay = Gtk.DropDown.new_from_strings(["None", "3 sec", "5 sec"])
         self.delay.set_selected(1)
         self._row("alarm-symbolic", "Countdown", self.delay)
@@ -235,29 +234,59 @@ class Window(Gtk.ApplicationWindow):
         return row
 
     @property
+    def audio_only(self):
+        return self.modes[self.video.get_selected()] == "None"
+
+    @property
     def camera_only(self):
-        return bool(self.modes and self.modes[self.video.get_selected()] == "Webcam")
+        return self.modes[self.video.get_selected()] == "Webcam"
 
     @property
     def uses_camera(self):
-        return self.camera_only or self.cam_switch.get_active()
+        return not self.audio_only and (self.camera_only or self.cam_switch.get_active())
+
+    @property
+    def has_audio(self):
+        return self.system.get_active() or self.microphone.get_active()
 
     def _mode_changed(self, *_):
-        self.panel.sync()
-        self.cam_switch.set_visible(not self.camera_only)
+        if self.audio_only:
+            self.panel.set_visible(False)
+            self.cam_switch.set_active(False)
+        self.fps.set_visible(not self.audio_only)
+        self.camera_row.set_visible(not self.audio_only)
+        profiles = self.audio_profiles if self.audio_only else self.video_profiles
+        if profiles is not self.profiles:
+            if self.profiles:
+                self.saved_format[not self.audio_only] = self.format.get_selected()
+            self.profiles = profiles
+            self.format.set_model(Gtk.StringList.new([p.title for p in profiles] or ["Unavailable"]))
+            self.format.set_selected(self.saved_format[self.audio_only])
+            self.format.set_tooltip_text(
+                "WebM Opus uses about 0.72 MB/min. MKA FLAC preserves the mixed audio losslessly."
+                if self.audio_only else
+                "Compact WebM VP9 uses about 13 MB/min at the target bitrate with audio. "
+                "Choose MP4 with H.264 and AAC for compatibility.")
         if self.state == "idle":
             self.info.set_text(self._prompt())
+            self._sensitivity()
 
     def _prompt(self):
-        if self.video_problem:
-            return self.video_problem
+        if self.audio_only and not self.has_audio:
+            return "All sources are off. Select video or audio to record."
+        if not self.profiles:
+            return "No recording format available. Check compatibility for details."
+        if self.audio_only:
+            return "Audio only · No screen or webcam capture"
         if self.uses_camera and not self.panel.selected:
             return "No camera detected. Open Webcam to refresh."
         if self.camera_only:
             return "Webcam only · No screen capture"
         if self.uses_camera:
             return "Webcam overlay on · Click the camera name to position it."
-        return self.sound_problem or "Choose a source when you start recording."
+        if not self.has_audio:
+            return "Video only · No audio capture"
+        return "Choose a source when you start recording."
 
     def _show_folder(self):
         self.folder_label.set_text(self.folder.name or "/")
@@ -327,8 +356,8 @@ class Window(Gtk.ApplicationWindow):
         self.cam_switch.set_visible(not self.camera_only)
         self.camera_row.set_tooltip_text(self.camera_problem)
         self.panel.sync()
-        self.action.set_sensitive(not self.video_problem and self.state != "saving"
-                                  and not (idle and self.shot))
+        can_start = bool(self.profiles and not self.shot and (not self.audio_only or self.has_audio))
+        self.action.set_sensitive(can_start if idle else self.state != "saving")
         self.photo.set_sensitive(self.state in ("idle", "recording") and not self.shot)
 
         if self.tray:
@@ -410,6 +439,8 @@ class Window(Gtk.ApplicationWindow):
             self.present()
 
     def _toggle(self, *_):
+        if self.closing or not self.action.get_sensitive():
+            return
         if self.state == "idle":
             self.warning = None
             try:
@@ -417,7 +448,7 @@ class Window(Gtk.ApplicationWindow):
                 mode = self.modes[self.video.get_selected()]
                 if self.uses_camera:
                     self._camera_device()
-                if self.camera_only:
+                if self.camera_only or self.audio_only:
                     self._ready()
                     return
                 message = {"Screen": "Choose a display.", "Window": "Choose a window.",

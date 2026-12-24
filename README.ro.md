@@ -11,7 +11,7 @@ Capturi de ecran și înregistrări video pentru Linux. Prima versiune vizează 
 **Pachet Ubuntu.** Pachetul este distribuit independent de arhiva oficială Ubuntu. Poți descărca arhiva de instalare din [Releases](https://github.com/gabriel-moisa/vsar/releases), o poți extrage și apoi poți rula `./install.sh` în folderul rezultat. Din proiectul cu pachetul construit, rulează `./install.sh`. Scriptul cere autorizare prin sudo și lasă APT să rezolve dependențele. Dacă ai descărcat doar fișierul .deb, deschide un terminal în folderul acestuia și rulează comanda de mai jos.
 
 ```sh
-sudo apt install ./vsar_0.1.0-1~local1_all.deb
+sudo apt install ./vsar_0.1.0-1.local1_all.deb
 ```
 
 Pornește **VSAR** din meniu sau prin comanda `vsar`. Pentru diagnostic folosește `vsar --check`. Dezinstalarea cu `sudo apt remove vsar` păstrează capturile personale. Pachetul local nu adaugă depozite, nu pornește servicii proprii și nu instalează actualizări automate.
@@ -43,6 +43,14 @@ Apasă **Compatibility** în bara de sus sau rulează `./run.sh --check` din ses
 Aceste teste acoperă versiunea inițială cu înregistrare într-un singur fișier, înainte de adăugarea installerului, a pictogramei din bară și a împărțirii automate. Pachetul, pictograma din bară, camera și împărțirea automată au fost testate pe Ubuntu 26.04. Testele au rulat pe o gazdă Ubuntu 26.04. Pentru 22.04 și 24.04, aplicația, bibliotecile și FFmpeg au rulat cu pachetele distribuției respective în medii izolate. Toate testele au folosit Xvfb, un portal simulat și servicii PipeWire de test ale gazdei. Aceste rezultate nu certifică dialogul de partajare, mixarea cu dispozitive fizice sau driverele fiecărei distribuții.
 
 Pe 22.04, VSAR folosește selectorul de foldere disponibil în GTK 4.6. [Gtk.FileDialog](https://docs.gtk.org/gtk4/class.FileDialog.html) este disponibil din GTK 4.10. Versiunea testată de `mp4mux` din 22.04 nu acceptă VP9 în MP4. Profilul MP4 cu H.264 și AAC funcționează pe toate cele trei configurații testate.
+
+## Alegerea surselor
+
+- **Doar video** — selectează sursa video și alege **None** atât la **System audio**, cât și la **Microphone**.
+- **Doar audio** — alege **None** la **Video**. Selectează doar microfonul, doar sunetul sistemului sau ambele. VSAR nu deschide camera și nu solicită partajarea ecranului. Alege **WebM · Opus** pentru fișiere compacte, aproximativ 0,72 MB/minut la 96 kbit/s, sau **MKA · FLAC** pentru comprimarea fără pierderi a mixului stereo. Ambele acceptă împărțirea automată.
+- **Doar capturi PNG** — alege **None** la toate cele trei surse. Pornirea înregistrării este blocată atât în fereastră, cât și în meniul din bara de sistem. Butonul **Screenshot** rămâne disponibil.
+
+Comutatoarele audio reflectă opțiunea selectată. Reactivarea unui comutator reia selecția anterioară.
 
 ## Înregistrare video
 

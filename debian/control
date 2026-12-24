@@ -47,5 +47,6 @@ Description: desktop screen recorder and screenshot tool
  .
  VSAR checks local capabilities, supports WebM, MKV and optional
  MP4 output, and can divide long recordings into numbered parts.
+ Save audio alone as WebM Opus or Matroska FLAC.
  Capture a webcam alone or as a movable overlay.
  A tray icon shows recording status on supported desktops.

@@ -36,6 +36,18 @@ PROFILES = (
 )
 
 
+AUDIO_PROFILES = (
+    Profile("WebM · Opus", "webm", "webmmux", "opusenc", 96000),
+    Profile("MKA · FLAC", "mka", "matroskamux", "flacenc", 0),
+)
+
+
+def available_audio_profiles():
+    return [p for p in AUDIO_PROFILES
+            if not missing_elements(p.mux, p.encoder, "filesink", "queue")
+            and (p.encoder != "flacenc" or not missing_elements("flacparse"))]
+
+
 def missing_elements(*names):
     return [name for name in names if Gst.ElementFactory.find(name) is None]
 
@@ -169,6 +181,11 @@ def build_pipeline(output, fps, devices, remote, region, profile, camera=None, l
         caps = ('! capssetter caps="video/x-vp9,chroma-format=(string)4:2:0,'
                 'bit-depth-luma=(uint)8,bit-depth-chroma=(uint)8" ')
     video_pad = "video_0"
+    audio_only = profile in AUDIO_PROFILES
+    if audio_only and (not devices or camera or region):
+        raise ValueError("Select system audio or a microphone for audio-only capture.")
+    if output.seconds and profile.encoder != "libx264" and missing_elements("splitmuxsink"):
+        raise ValueError("Auto split requires gstreamer1.0-plugins-good.")
     if profile.encoder == "libx264":
         # One timestamped stream in memory, no intermediate recording on disk.
         sink = "matroskamux streamable=true name=mux ! fdsink name=file sync=false"
@@ -178,23 +195,28 @@ def build_pipeline(output, fps, devices, remote, region, profile, camera=None, l
         if output.seconds:
             video_pad = "video"
             sink = (f"splitmuxsink name=mux async-finalize=true muxer-factory={profile.mux} "
-                    f"send-keyframe-requests=true max-size-time={output.seconds * Gst.SECOND}")
+                    f"max-size-time={output.seconds * Gst.SECOND}")
+            if not audio_only:
+                sink += " send-keyframe-requests=true"
             if profile.mux in ("webmmux", "matroskamux"):
                 sink += ' muxer-properties="properties,offset-to-zero=true"'
         else:
             sink = f"{profile.mux} name=mux ! filesink name=file sync=false"
-        video = (f"video/x-raw,format=I420 ! {profile.encoder} threads={threads} "
-                 f"keyframe-max-dist={fps*3} {caps}")
-        audio_output = f"audio/x-raw,channels=2 ! opusenc bitrate={profile.audio_bitrate}"
-    primary = ("pipewiresrc name=screen do-timestamp=true ! queue max-size-buffers=4 "
-               f"max-size-bytes=0 {crop}")
-    if camera:
-        primary = webcam.branch(primary, layout, fps)
-    launch = [
-        sink,
-        f"{primary} ! videorate name=rate "
-        f"! video/x-raw,framerate={fps}/1 ! videoconvert ! {video} ! queue ! mux.{video_pad}",
-    ]
+        if not audio_only:
+            video = (f"video/x-raw,format=I420 ! {profile.encoder} threads={threads} "
+                     f"keyframe-max-dist={fps*3} {caps}")
+        if profile.encoder == "flacenc":
+            audio_output = "audio/x-raw,format=S16LE,channels=2,rate=48000 ! flacenc ! flacparse"
+        else:
+            audio_output = f"audio/x-raw,channels=2 ! opusenc bitrate={profile.audio_bitrate}"
+    launch = [sink]
+    if not audio_only:
+        primary = ("pipewiresrc name=screen do-timestamp=true ! queue max-size-buffers=4 "
+                   f"max-size-bytes=0 {crop}")
+        if camera:
+            primary = webcam.branch(primary, layout, fps)
+        launch.append(f"{primary} ! videorate name=rate "
+                      f"! video/x-raw,framerate={fps}/1 ! videoconvert ! {video} ! queue ! mux.{video_pad}")
     if devices:
         launch.append(f"audiomixer name=mix ! {audio_output} ! queue ! mux.audio_0")
         for idx in range(len(devices)):
@@ -203,7 +225,7 @@ def build_pipeline(output, fps, devices, remote, region, profile, camera=None, l
                           "! audio/x-raw,format=S16LE,channels=2,rate=48000 ! mix.")
 
     pipeline = Gst.parse_launch(" ".join(launch))
-    if output.seconds:
+    if output.seconds and not audio_only:
         guard_final_frame(pipeline.get_by_name("rate"))
     if profile.encoder != "libx264":
         if output.seconds:
@@ -212,7 +234,7 @@ def build_pipeline(output, fps, devices, remote, region, profile, camera=None, l
                 "format-location", lambda mux, index: str(output.path(index + 1)))
         else:
             pipeline.get_by_name("file").set_property("location", str(output.temp))
-    if not camera or layout is not None:
+    if not audio_only and (not camera or layout is not None):
         configure_screen(pipeline, remote)
     if camera:
         webcam.configure(pipeline, camera, layout)
@@ -235,7 +257,8 @@ class Recording:
         check_space(folder)
         self.output = Output(folder, profile.extension, segment_seconds)
         self.writer = None
-        self.sources = ["screen"] if not camera or layout is not None else []
+        screen = profile not in AUDIO_PROFILES and (not camera or layout is not None)
+        self.sources = ["screen"] if screen else []
         if camera:
             self.sources.append("camera")
         self.sources.extend(f"audio{i}" for i in range(len(devices)))

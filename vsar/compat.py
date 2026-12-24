@@ -169,6 +169,9 @@ def report(folder=None, display_name=None):
                 add(default in devices, title, f"{len(devices)} devices · default {name}")
             except RuntimeError as exc:
                 add(False, title, str(exc))
+    audio_formats = media.available_audio_profiles()
+    add(bool(audio_formats) and not sound, "Audio only", sound or
+        ", ".join(p.title for p in audio_formats) or "No audio encoder available")
     count = 0
     for profile in media.PROFILES:
         issue = media.profile_issue(profile)

@@ -199,6 +199,49 @@ class Integration(unittest.TestCase):
         self.assertEqual(len(rgb), 12)
         return rgb[0] > 170 and rgb[1] < 80 and rgb[2] < 80
 
+    def check_audio_only(self, win, host):
+        win.cam_switch.set_active(True)
+        win.video.set_selected(win.modes.index("None"))
+        self.assertFalse(win.uses_camera)
+        self.assertFalse(win.fps.get_visible())
+        for menu in (win.output, win.mic):
+            menu.popup()
+            self.wait_for(lambda: menu.menu.get_child() is not None)
+            off = menu.menu.get_child().get_child().get_child().get_first_child()
+            off.emit("clicked")
+            self.assertEqual(menu.caption.get_text(), "None")
+        self.assertFalse(win.action.get_sensitive())
+        self.assertFalse(win.tray.toggle.property_get_bool("enabled"))
+        self.assertTrue(win.photo.get_sensitive())
+        previous = set(win.folder.iterdir())
+        win.action.emit("clicked")
+        self.click_tray(host, "Start recording")
+        self.assertEqual(win.state, "idle")
+        self.assertIsNone(win.portal)
+        self.assertIsNone(win.recording)
+        self.assertEqual(set(win.folder.iterdir()), previous)
+        self.assertEqual(len(win.profiles), 2)
+        with patch("vsar.window.ScreenCast", side_effect=AssertionError("desktop requested")), \
+                patch("vsar.webcam.source", side_effect=AssertionError("camera requested")):
+            for i, codec in enumerate(("opus", "flac")):
+                win.system.set_active(i == 0)
+                win.microphone.set_active(i == 1)
+                win.format.set_selected(i)
+                self.assertTrue(win.action.get_sensitive())
+                win.action.emit("clicked")
+                self.wait_for(lambda: win.state == "recording")
+                self.assertIsNone(win.portal)
+                self.assertEqual(win.recording.sources, ["audio0"])
+                self.wait_for(lambda: win.clock.get_text() >= "00:00:01")
+                win.action.emit("clicked")
+                self.wait_for(lambda: win.state == "idle")
+                streams = json.loads(subprocess.check_output([
+                    "ffprobe", "-v", "error", "-of", "json", "-show_streams", win.last]))["streams"]
+                self.assertEqual([(s["codec_type"], s["codec_name"]) for s in streams],
+                                 [("audio", codec)])
+        win.video.set_selected(0)
+        win.system.set_active(True)
+
     def test_capture(self):
         self.assertEqual(os.environ["PIPEWIRE_RUNTIME_DIR"], os.environ["HOME"])
         stub = PortalStub()
@@ -425,6 +468,7 @@ class Integration(unittest.TestCase):
         win.output.selected = None
         win.split.set_selected(0)
         win.format.set_selected(0)
+        self.check_audio_only(win, host)
         self.check_camera(win)
         win.format.set_selected(2)
         with patch.object(webcam, "source", return_value=webcam.source().replace(
