@@ -1,0 +1,13 @@
+VSAR for Debian
+===============
+
+For split recordings with audio, WebM with Opus is recommended. In a
+605-second MP4 H.264 test, FFmpeg 9.1 trimmed 512 samples (about 11 ms)
+during playback at the end of a continuation file. The stored packets
+were intact. The segment test checks the raw sample count and reports
+playback trimming separately.
+
+For screen capture, install the xdg-desktop-portal backend matching the
+desktop session. Use "vsar --check" in that session to verify available
+sources and formats. FFmpeg provides the optional H.264 profile and
+v4l-utils enables the camera resolution picker.

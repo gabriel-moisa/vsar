@@ -1,6 +1,6 @@
 Source: vsar
 Section: video
-Maintainer: Gabriel Moisa <36522568+gabriel-moisa@users.noreply.github.com>
+Maintainer: Gabriel Moisa <gabriel.moisa@hotmail.com>
 Build-Depends:
  debhelper-compat (= 13),
  dh-sequence-python3,
@@ -13,8 +13,8 @@ Build-Depends:
  gstreamer1.0-plugins-good <!nocheck>
 Standards-Version: 4.7.4
 Homepage: https://github.com/gabriel-moisa/vsar
-Vcs-Git: https://github.com/gabriel-moisa/vsar.git
-Vcs-Browser: https://github.com/gabriel-moisa/vsar
+Vcs-Git: https://github.com/gabriel-moisa/vsar.git -b debian/latest
+Vcs-Browser: https://github.com/gabriel-moisa/vsar/tree/debian/latest
 
 Package: vsar
 Architecture: all

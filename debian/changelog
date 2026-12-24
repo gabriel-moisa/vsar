@@ -1,10 +1,5 @@
-vsar (0.2.0-1) UNRELEASED; urgency=medium
+vsar (0.2.0-1) unstable; urgency=medium
 
-  * Initial local package with desktop launcher and resource checks.
-  * Include system tray controls and recording status.
-  * Support audio-only WebM Opus and Matroska FLAC recordings.
-  * Add webcam recording and movable picture-in-picture.
-  * Select camera input sizes and report actual frame delivery.
-  * Support numbered segments for long screen recordings.
+  * Initial release. (Closes: #1158935)
 
- -- Gabriel Moisa <36522568+gabriel-moisa@users.noreply.github.com>  Thu, 24 Dec 2026 09:00:00 +0200
+ -- Gabriel Moisa <gabriel.moisa@hotmail.com>  Thu, 24 Dec 2026 10:36:21 +0200

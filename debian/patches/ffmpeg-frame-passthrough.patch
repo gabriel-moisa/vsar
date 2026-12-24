@@ -1,0 +1,72 @@
+Description: Verify segment continuity with FFmpeg 9
+ Prefer fps_mode where available and measure decoded samples in MP4
+ continuation parts both with and without player trimming. Verify that
+ the stored frames and timestamps agree across every cut.
+Author: Gabriel Moisa <gabriel.moisa@hotmail.com>
+Origin: upstream, https://github.com/gabriel-moisa/vsar/commit/1cf3090c2e637375471cc3b104cdae20227e9d52
+Forwarded: not-needed
+Last-Update: 2026-12-24
+diff --git a/tests/test_segments.py b/tests/test_segments.py
+index a63b9be..3024bdc 100644
+--- a/tests/test_segments.py
++++ b/tests/test_segments.py
+@@ -1,4 +1,5 @@
+ """Track frame identities and audio coverage across independently decoded files."""
++from functools import lru_cache
+ import json
+ from math import ceil
+ from pathlib import Path
+@@ -31,10 +32,20 @@ def numbered_video(source, frames, fps):
+     source.connect("need-data", feed)
+
+
++@lru_cache(maxsize=1)
++def passthrough_options():
++    # FFmpeg 4.4 only has -vsync, while FFmpeg 9 dropped that option.
++    help_text = subprocess.check_output(
++        ["ffmpeg", "-hide_banner", "-h", "full"], stderr=subprocess.STDOUT)
++    if any(line.startswith(b"-fps_mode") for line in help_text.splitlines()):
++        return ("-fps_mode", "passthrough")
++    return ("-vsync", "0")
++
++
+ def decode_numbers(path):
+     # No player frame-rate correction or resampling between segments.
+     raw = subprocess.check_output([
+-        "ffmpeg", "-v", "error", "-i", path, "-an", "-vsync", "0", "-vf",
++        "ffmpeg", "-v", "error", "-i", path, "-an", *passthrough_options(), "-vf",
+         "scale=16:1:flags=area", "-pix_fmt", "gray", "-f", "rawvideo", "-"])
+     return [sum((value > 128) << bit for bit, value in enumerate(raw[i:i+16]))
+             for i in range(0, len(raw), 16)]
+@@ -149,7 +160,30 @@ class Segments(unittest.TestCase):
+                 self.assertAlmostEqual(start, samples, delta=48, msg=path.name)
+             numbers.extend(decode_numbers(path))
+             frames += len(video)
+-            samples += sum(f.get("nb_samples", 0) for f in data["frames"])
++            decoded = sum(f["nb_samples"] for f in audio)
++            if index > 1 and profile.extension == "mp4":
++                # Only the first part needs encoder priming removed. FFmpeg 9
++                # can trim the positive start offset from the end of a later
++                # part too. Check the stored samples and playback separately.
++                raw = json.loads(subprocess.check_output([
++                    "ffprobe", "-v", "error", "-flags2:a", "+skip_manual",
++                    "-select_streams", "a", "-show_frames", "-of", "json",
++                    "-show_entries", "frame=nb_samples", path]))
++                stored = sum(f["nb_samples"] for f in raw["frames"])
++                offset = round(float(audio[0]["best_effort_timestamp_time"]) * 48000)
++                trim = stored - decoded
++                if trim:
++                    print(f"{path.name}: player trimmed {trim} of {stored} samples", flush=True)
++                    self.assertGreater(trim, 0)
++                    if index < len(paths):
++                        self.assertEqual(trim, offset)
++                    else:
++                        # The last packet may also include codec padding.
++                        self.assertLess(stored + samples - audio_samples, 1024)
++                        self.assertGreaterEqual(decoded + samples + offset, audio_samples)
++                samples += stored
++            else:
++                samples += decoded
+             packets += int(subprocess.check_output([
+                 "ffprobe", "-v", "error", "-select_streams", "a", "-count_packets",
+                 "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", path]))
