@@ -89,7 +89,8 @@ Dacă bara dispare, VSAR redeschide fereastra ascunsă. Fără suport pentru pic
 
 VSAR menține aceeași sesiune de captură și același encoder. Părțile încep cu un cadru-cheie, astfel că durata este aproximativă. Fiecare parte finalizată devine disponibilă în timpul înregistrării. Dacă se întrerupe alimentarea sau se umple discul, partea în curs poate rămâne incompletă. Fișierele deja încheiate nu se șterg automat. Împărțirea nu reduce spațiul total necesar.
 
-Pentru continuitate audio, recomandăm WebM economic. MP4 poate include eșantioane de umplere din cauza codecului sau a containerului. Un player care închide și redeschide fișiere poate introduce o pauză audibilă. Nu există o garanție de captură fără pierderi la suprasarcină sau la întreruperea surselor.
+Pentru continuitate audio, recomandăm WebM economic. În [testele cu MP4](docs/testing.md#debian-unstable-follow-up), FFmpeg 9.1 a scurtat sunetul la redarea unor segmente.
+MP4 poate include eșantioane de umplere din cauza codecului sau a containerului. Un player care închide și redeschide fișiere poate introduce o pauză audibilă. Nu există o garanție de captură fără pierderi la suprasarcină sau la întreruperea surselor.
 
 ## Captură de ecran
 

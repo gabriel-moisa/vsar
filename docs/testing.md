@@ -29,3 +29,11 @@ A separate 3840 × 2160 test used ten-second cuts to exercise three boundaries i
 With dynamic frame rate enabled, automatic exposure reduced delivery to about 17 fps in the test lighting. For a small overlay, try 720p30. For smoother motion, try 1080p60 with good lighting. Check the incoming rate and any missed-frame warnings before committing to a long 4K session.
 
 The camera settings were restored after testing. No camera footage or microphone recordings are included. For repeatable synthetic tests, see [Testing](../README.md#testing).
+
+## Debian unstable follow-up
+
+With FFmpeg 9.1 the test suite uses `-fps_mode passthrough` to decode the numbered video frames. Older FFmpeg releases can still use `-vsync 0`.
+
+For MP4, distinguish stored audio from playback. A compressed audio packet can extend across a cut. The next file starts its audio slightly after its video to account for that packet. In the 605-second H.264 test, FFmpeg 9.1 also trimmed 512 samples (10.67 ms) from the end of the second file during normal decoding. All 9,075 video frames and the expected audio packets were present. The stored audio decoded with manual trimming matched the original sequence length plus 640 samples of final AAC padding.
+
+The tests report these trims separately and verify stored sample counts, packet counts and timestamps at each boundary. They use silence, so they do not measure audible artifacts. Choose WebM with Opus for long recordings when playback continuity is important.

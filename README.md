@@ -95,7 +95,7 @@ VSAR checks free space before starting and every half second while recording. Be
 
 **Auto split** defaults to **Single file**. Choose 5, 15, 30 or 60 minutes to create numbered parts in a private session folder. The same capture session and encoders run across every boundary. Each video part starts with a keyframe, so duration is approximate. Completed files become available during recording. Splitting does not reduce total disk usage.
 
-Use WebM for the closest match to the original audio duration. MP4 may include codec padding. A player opening separate files can pause between them. The continuity tests below check the actual decoded media. Hardware overload, device disconnection and power loss can still interrupt capture.
+Use WebM for the closest match to the original audio duration. MP4 may include codec padding. In [split MP4 tests](docs/testing.md#debian-unstable-follow-up), FFmpeg 9.1 trimmed a small amount of audio during playback. A player opening separate files can pause between them. The continuity tests below check the actual decoded media. Hardware overload, device disconnection and power loss can still interrupt capture.
 
 ## Run from source
 
