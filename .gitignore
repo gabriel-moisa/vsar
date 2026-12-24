@@ -1,0 +1,15 @@
+__pycache__/
+*.webm
+*.part
+.venv/
+*.mp4
+*.mkv
+
+dist/
+.env
+.env.*
+/debian/.debhelper/
+/debian/vsar/
+/debian/*.substvars
+/debian/files
+/debian/debhelper-build-stamp

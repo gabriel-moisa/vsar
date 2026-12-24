@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+cd "$AUTOPKGTEST_TMP"
+vsar --version
+vsar --help
+desktop-file-validate /usr/share/applications/io.github.gabriel_moisa.vsar.desktop
+test -r /usr/share/vsar/vsar/style.css
+test -r /usr/share/icons/hicolor/scalable/apps/io.github.gabriel_moisa.vsar.svg

@@ -1,0 +1,8 @@
+vsar (0.1.0-1~local1) UNRELEASED; urgency=medium
+
+  * Initial local package with desktop launcher and resource checks.
+  * Include system tray controls and recording status.
+  * Add webcam recording and movable picture-in-picture.
+  * Support numbered segments for long screen recordings.
+
+ -- Gabriel Moisa <36522568+gabriel-moisa@users.noreply.github.com>  Thu, 24 Dec 2026 09:00:00 +0200

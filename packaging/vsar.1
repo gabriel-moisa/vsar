@@ -1,0 +1,34 @@
+.TH VSAR 1 "December 2026" "VSAR 0.1.0" "User Commands"
+.SH NAME
+vsar \- record a screen, window or region and take screenshots
+.SH SYNOPSIS
+.B vsar
+.RB [ \-\-check " | " \-\-version " | " \-\-help ]
+.SH DESCRIPTION
+VSAR (Video Screen and Audio Recorder for Linux) is a GTK desktop recorder.
+Screen selection uses the desktop
+portal and PipeWire. Recordings are stored under VSAR in the user's
+video directory by default. On desktops with a system tray,
+closing the window keeps VSAR running. A red disc indicates recording.
+Use Quit VSAR in the tray menu or Ctrl+Q in the window to save and exit.
+.PP
+Choose Webcam for camera-only capture or enable the Webcam switch with a
+screen, window or area to include a movable camera overlay. Click the
+device name to choose a camera or adjust its position and size.
+.PP
+Long recordings can be split at key frames into numbered files in a
+private directory. A file ending in .part may be incomplete.
+.SH OPTIONS
+.TP
+.B \-\-check
+Report available resources and formats without recording. Exit with status
+1 if a required resource is missing, or 0 otherwise.
+.TP
+.B \-\-version
+Print the application version.
+.TP
+.B \-\-help
+Print a short usage message.
+.SH FILES
+.I /usr/share/doc/vsar/
+contains further documentation.

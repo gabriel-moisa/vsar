@@ -1,0 +1,313 @@
+"""Local screen recording. Screens are selected exclusively via the portal."""
+
+from dataclasses import dataclass
+import os
+from pathlib import Path
+import shutil
+
+import gi
+gi.require_version("Gst", "1.0")
+from gi.repository import Gst
+
+from . import mp4, webcam
+from .segments import Output, continuation_muxer
+
+Gst.init(None)
+RESERVE = 512 * 1024**2
+
+
+@dataclass(frozen=True)
+class Profile:
+    title: str
+    extension: str
+    mux: str
+    encoder: str
+    audio_bitrate: int
+
+
+VP9 = "vp9enc deadline=1 lag-in-frames=0 cpu-used=7 row-mt=true tile-columns=2"
+VP8 = "vp8enc deadline=1 cpu-used=6 target-bitrate=0 bits-per-pixel=0.085"
+PROFILES = (
+    Profile("WebM · VP9 compact", "webm", "webmmux", VP9 + " target-bitrate=1600000", 96000),
+    Profile("WebM · VP8", "webm", "webmmux", VP8, 128000),
+    Profile("MP4 · H.264 + AAC", "mp4", "matroskamux", "libx264", 128000),
+    Profile("MKV · VP8", "mkv", "matroskamux", VP8, 128000),
+    Profile("MP4 · VP9", "mp4", "mp4mux", VP9 + " target-bitrate=3200000", 128000),
+)
+
+
+def missing_elements(*names):
+    return [name for name in names if Gst.ElementFactory.find(name) is None]
+
+
+def profile_issue(profile):
+    required = [profile.mux, "videorate", "videoconvert", "queue"]
+    if profile.encoder == "libx264":
+        required.append("fdsink")
+        if not mp4.supported():
+            return "Requires FFmpeg with libx264 and AAC."
+    else:
+        required += [profile.encoder.split()[0], "filesink", "opusenc"]
+    if profile.mux == "mp4mux":
+        required += ["capssetter"]
+    missing = missing_elements(*required)
+    if missing:
+        base = {"videorate", "videoconvert", "opusenc"}
+        core = {"queue", "fdsink", "filesink"}
+        packages = {"gstreamer1.0-plugins-base" if element in base else
+                    "libgstreamer1.0-0" if element in core else
+                    "gstreamer1.0-plugins-good" for element in missing}
+        return f"Missing {', '.join(missing)}. Check {', '.join(sorted(packages))}."
+    if profile.mux == "mp4mux":
+        mux = Gst.ElementFactory.find(profile.mux)
+        for media in ("video/x-vp9", "audio/x-opus"):
+            if not mux.can_sink_any_caps(Gst.Caps.from_string(media)):
+                return f"mp4mux does not support {media}."
+    return None
+
+
+def available_profiles():
+    return [profile for profile in PROFILES if not profile_issue(profile)]
+
+
+def check_space(folder):
+    folder.mkdir(parents=True, exist_ok=True)
+    if shutil.disk_usage(folder).free < RESERVE:
+        raise RuntimeError("Low disk space. Choose a folder with at least 512 MiB free.")
+
+
+def configure_screen(pipeline, remote):
+    fd, node, serial = remote
+    source = pipeline.get_by_name("screen")
+    source.set_property("fd", fd)
+    # Portal versions before v6 only return the node ID.
+    if serial is not None and source.find_property("target-object"):
+        source.set_property("target-object", str(serial))
+    else:
+        source.set_property("path", str(node))
+    if source.find_property("keepalive-time"):
+        source.set_property("keepalive-time", 250)
+
+
+class Preview:
+    """Take a single frame from the authorized monitor, in memory only."""
+    def __init__(self, remote, ready, failed):
+        self.ready, self.failed = ready, failed
+        self.pipeline = Gst.parse_launch(
+            "pipewiresrc name=screen num-buffers=1 ! videoconvert ! "
+            "video/x-raw,format=RGB ! gdkpixbufsink name=preview sync=false")
+        configure_screen(self.pipeline, remote)
+        self.bus = self.pipeline.get_bus()
+        self.bus.add_signal_watch()
+        self.listener = self.bus.connect("message", self._message)
+
+    def start(self):
+        if self.pipeline.set_state(Gst.State.PLAYING) == Gst.StateChangeReturn.FAILURE:
+            self.failed("Could not load a screen preview.")
+
+    def _message(self, bus, message):
+        if message.type == Gst.MessageType.ERROR:
+            self.failed(message.parse_error()[0].message)
+        elif message.type == Gst.MessageType.EOS:
+            pixbuf = self.pipeline.get_by_name("preview").get_property("last-pixbuf")
+            if pixbuf:
+                self.ready(pixbuf.copy())
+            else:
+                self.failed("No preview frame available.")
+
+    def close(self):
+        self.bus.disconnect(self.listener)
+        self.bus.remove_signal_watch()
+        self.pipeline.set_state(Gst.State.NULL)
+
+
+def guard_final_frame(rate):
+    """Suppress only a repeat of the last delivered frame during EOS flush.
+
+    Some videorate versions emit the final frame both before and during
+    EOS. A repeat at an exact MP4 boundary can open a one-frame segment.
+    Keep the previous memory alive so its address cannot be recycled.
+    """
+    ending = False
+    previous = None
+
+    def event(pad, info):
+        nonlocal ending
+        if info.get_event().type == Gst.EventType.EOS:
+            ending = True
+        return Gst.PadProbeReturn.OK
+
+    def frame(pad, info):
+        nonlocal previous
+        buffer = info.get_buffer()
+        memory = buffer.peek_memory(0) if buffer.n_memory() == 1 else None
+        if ending and memory is not None and memory == previous:
+            return Gst.PadProbeReturn.DROP
+        previous = memory
+        return Gst.PadProbeReturn.OK
+
+    rate.get_static_pad("sink").add_probe(Gst.PadProbeType.EVENT_DOWNSTREAM, event)
+    rate.get_static_pad("src").add_probe(Gst.PadProbeType.BUFFER, frame)
+
+
+def build_pipeline(output, fps, devices, remote, region, profile, camera=None, layout=None):
+    if fps not in (15, 30, 60):
+        raise ValueError("Invalid frame rate")
+    threads = min(8, os.cpu_count() or 2)
+    crop = ""
+    if region:
+        width, height, x, y, w, h = region
+        if not (0 <= x < x+w <= width and 0 <= y < y+h <= height):
+            raise ValueError("The selected area exceeds the display bounds.")
+        # Fail negotiation if the monitor resolution changes after selection.
+        crop = (f"! video/x-raw,width={width},height={height} "
+                f"! videocrop left={x} top={y} right={width-x-w} bottom={height-y-h} ")
+    # mp4mux requires explicit chroma and bit depths for VP9. The encoder
+    # input is always 8-bit I420, but vp9enc does not propagate those fields.
+    caps = ""
+    if profile.mux == "mp4mux":
+        caps = ('! capssetter caps="video/x-vp9,chroma-format=(string)4:2:0,'
+                'bit-depth-luma=(uint)8,bit-depth-chroma=(uint)8" ')
+    video_pad = "video_0"
+    if profile.encoder == "libx264":
+        # One timestamped stream in memory, no intermediate recording on disk.
+        sink = "matroskamux streamable=true name=mux ! fdsink name=file sync=false"
+        video = "video/x-raw,format=BGR"
+        audio_output = "audio/x-raw,format=S16LE,channels=2,rate=48000"
+    else:
+        if output.seconds:
+            video_pad = "video"
+            sink = (f"splitmuxsink name=mux async-finalize=true muxer-factory={profile.mux} "
+                    f"send-keyframe-requests=true max-size-time={output.seconds * Gst.SECOND}")
+            if profile.mux in ("webmmux", "matroskamux"):
+                sink += ' muxer-properties="properties,offset-to-zero=true"'
+        else:
+            sink = f"{profile.mux} name=mux ! filesink name=file sync=false"
+        video = (f"video/x-raw,format=I420 ! {profile.encoder} threads={threads} "
+                 f"keyframe-max-dist={fps*3} {caps}")
+        audio_output = f"audio/x-raw,channels=2 ! opusenc bitrate={profile.audio_bitrate}"
+    primary = ("pipewiresrc name=screen do-timestamp=true ! queue max-size-buffers=4 "
+               f"max-size-bytes=0 {crop}")
+    if camera:
+        primary = webcam.branch(primary, layout, fps)
+    launch = [
+        sink,
+        f"{primary} ! videorate name=rate "
+        f"! video/x-raw,framerate={fps}/1 ! videoconvert ! {video} ! queue ! mux.{video_pad}",
+    ]
+    if devices:
+        launch.append(f"audiomixer name=mix ! {audio_output} ! queue ! mux.audio_0")
+        for idx in range(len(devices)):
+            audio = f"pulsesrc name=audio{idx} client-name=VSAR provide-clock=false"
+            launch.append(f"{audio} ! queue ! audioconvert ! audioresample "
+                          "! audio/x-raw,format=S16LE,channels=2,rate=48000 ! mix.")
+
+    pipeline = Gst.parse_launch(" ".join(launch))
+    if output.seconds:
+        guard_final_frame(pipeline.get_by_name("rate"))
+    if profile.encoder != "libx264":
+        if output.seconds:
+            pipeline.get_by_name("mux").connect("muxer-added", continuation_muxer)
+            pipeline.get_by_name("mux").connect(
+                "format-location", lambda mux, index: str(output.path(index + 1)))
+        else:
+            pipeline.get_by_name("file").set_property("location", str(output.temp))
+    if not camera or layout is not None:
+        configure_screen(pipeline, remote)
+    if camera:
+        webcam.configure(pipeline, camera, layout)
+    configure_audio(pipeline, devices)
+    return pipeline
+
+
+def configure_audio(pipeline, devices):
+    for idx, device in enumerate(devices):
+        pipeline.get_by_name(f"audio{idx}").set_property("device", device)
+        if len(devices) > 1:
+            pipeline.get_by_name("mix").get_static_pad(f"sink_{idx}").set_property(
+                "volume", 0.7)
+
+
+class Recording:
+    def __init__(self, folder, fps, devices, remote, started, finished,
+                 region=None, profile=PROFILES[0], segment_seconds=0, camera=None, layout=None):
+        self.started, self.finished = started, finished
+        check_space(folder)
+        self.output = Output(folder, profile.extension, segment_seconds)
+        self.writer = None
+        self.sources = ["screen"] if not camera or layout is not None else []
+        if camera:
+            self.sources.append("camera")
+        self.sources.extend(f"audio{i}" for i in range(len(devices)))
+        try:
+            self.pipeline = build_pipeline(self.output, fps, devices, remote, region, profile,
+                                           camera, layout)
+            if profile.encoder == "libx264":
+                self.writer = mp4.Mp4Writer(self.output.temp, fps, segment_seconds)
+                self.pipeline.get_by_name("file").set_property("fd", self.writer.fd)
+        except Exception:
+            self.output.finish("Recording did not start.")
+            raise
+        self.bus = self.pipeline.get_bus()
+        self.bus.add_signal_watch()
+        self.listener = self.bus.connect("message", self._message)
+        self.playing = False
+
+    def start(self):
+        if self.pipeline.set_state(Gst.State.PLAYING) == Gst.StateChangeReturn.FAILURE:
+            self.finish("Could not start recording. Check the selected sources.")
+
+    def _message(self, bus, message):
+        if message.type == Gst.MessageType.ERROR:
+            error, debug = message.parse_error()
+            self.finish(error.message)
+        elif message.type == Gst.MessageType.ELEMENT and self.output.seconds:
+            event = message.get_structure()
+            if event and event.get_name() == "splitmuxsink-fragment-closed":
+                try:
+                    self.output.publish(Path(event.get_string("location")))
+                except OSError as exc:
+                    self.finish(str(exc))
+        elif message.type == Gst.MessageType.EOS:
+            self.finish()
+        elif message.type == Gst.MessageType.STATE_CHANGED and message.src == self.pipeline:
+            _, state, _ = message.parse_state_changed()
+            if state == Gst.State.PLAYING and not self.playing:
+                self.playing = True
+                self.started()
+
+    def stop(self):
+        if not self.playing:
+            self.finish("Recording stopped before the first frame.")
+            return
+        if self.pipeline is None:
+            return
+        # Older pipewiresrc can swallow an EOS sent to the whole pipeline.
+        # End each stream at its queue so the muxer receives all final packets.
+        for name in self.sources:
+            pad = self.pipeline.get_by_name(name).get_static_pad("src")
+            pad.push_event(Gst.Event.new_eos())
+
+    def finish(self, error=None):
+        if self.pipeline is None:
+            return
+        self.bus.disconnect(self.listener)
+        self.bus.remove_signal_watch()
+        self.pipeline.set_state(Gst.State.NULL)
+        self.pipeline = None
+        if self.writer:
+            self.writer.finish(self._publish, error)
+        else:
+            self._publish(error)
+
+    def progress(self):
+        if self.output.seconds and self.writer:
+            self.output.advance_ffmpeg()
+        return self.output.progress()
+
+    def _publish(self, error):
+        try:
+            path, error = self.output.finish(error if self.playing else error or "Incomplete recording.")
+        except OSError as exc:
+            path, error = None, str(exc)
+        self.finished(path, error)

@@ -1,0 +1,6 @@
+vsar/*.py usr/share/vsar/vsar/
+vsar/style.css usr/share/vsar/vsar/
+packaging/vsar usr/bin/
+packaging/io.github.gabriel_moisa.vsar.desktop usr/share/applications/
+packaging/io.github.gabriel_moisa.vsar.metainfo.xml usr/share/metainfo/
+packaging/io.github.gabriel_moisa.vsar.svg usr/share/icons/hicolor/scalable/apps/

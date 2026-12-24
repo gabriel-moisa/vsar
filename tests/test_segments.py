@@ -1,0 +1,152 @@
+"""Track frame identities and audio coverage across independently decoded files."""
+import json
+from math import ceil
+from pathlib import Path
+import subprocess
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from gi.repository import GLib
+from vsar import media
+from vsar.media import Gst
+from vsar.segments import Output
+
+
+def numbered_video(source, frames, fps):
+    """Encode the frame number in sixteen vertical black and white stripes."""
+    ids = iter(range(frames))
+
+    def feed(appsrc, size):
+        index = next(ids, None)
+        if index is None:
+            appsrc.emit("end-of-stream")
+            return
+        row = b"".join(bytes([235 if index & (1 << bit) else 16]) * 10 for bit in range(16))
+        buffer = Gst.Buffer.new_wrapped(row * 90)
+        buffer.pts = index * Gst.SECOND // fps
+        buffer.duration = (index + 1) * Gst.SECOND // fps - buffer.pts
+        appsrc.emit("push-buffer", buffer)
+
+    source.connect("need-data", feed)
+
+
+def decode_numbers(path):
+    # No player frame-rate correction or resampling between segments.
+    raw = subprocess.check_output([
+        "ffmpeg", "-v", "error", "-i", path, "-an", "-vsync", "0", "-vf",
+        "scale=16:1:flags=area", "-pix_fmt", "gray", "-f", "rawvideo", "-"])
+    return [sum((value > 128) << bit for bit, value in enumerate(raw[i:i+16]))
+            for i in range(0, len(raw), 16)]
+
+
+class Segments(unittest.TestCase):
+    def test_interrupted(self):
+        with tempfile.TemporaryDirectory() as root:
+            out = Output(Path(root), "webm", 60)
+            out.path(1).write_bytes(b"finished")
+            out.path(2).write_bytes(b"partial")
+            out.advance_ffmpeg()
+            path, error = out.finish("interrupted")
+            self.assertIsNone(path)
+            self.assertIn("interrupted", error)
+            self.assertEqual(out.path(1).with_suffix("").read_bytes(), b"finished")
+            self.assertEqual(out.path(2).read_bytes(), b"partial")
+
+    def test_all_profiles(self):
+        for profile in media.available_profiles():
+            with self.subTest(profile=profile.title), tempfile.TemporaryDirectory(prefix="VSAR 50% ") as root:
+                self.capture(Path(root), profile)
+
+    def test_stop_on_boundary(self):
+        for profile in media.available_profiles():
+            with self.subTest(profile=profile.title), tempfile.TemporaryDirectory() as root:
+                self.capture(Path(root), profile, seconds=3, split=1, fps=60)
+
+    def test_ten_minutes(self):
+        for profile in media.available_profiles():
+            if profile not in (media.PROFILES[0], media.PROFILES[2]):
+                continue
+            with self.subTest(profile=profile.title), tempfile.TemporaryDirectory() as root:
+                self.capture(Path(root), profile, seconds=605, split=300, fps=15)
+
+    def capture(self, root, profile, seconds=3.5, split=1, fps=30):
+        parse = Gst.parse_launch
+        video_frames = int(seconds * fps)
+        audio_frames = int(seconds * 50)
+        audio_samples = audio_frames * 960
+
+        def synthetic(text):
+            text = text.replace("pipewiresrc name=screen do-timestamp=true",
+                                "appsrc name=screen format=time "
+                                f"! video/x-raw,format=GRAY8,width=160,height=90,framerate={fps}/1")
+            text = text.replace("pulsesrc name=audio0 client-name=VSAR provide-clock=false",
+                                "audiotestsrc name=audio0 wave=silence samplesperbuffer=960 "
+                                f"num-buffers={audio_frames} ! audio/x-raw,rate=48000")
+            return parse(text)
+
+        loop = GLib.MainLoop()
+        results = []
+
+        def done(path, error):
+            results.append((path, error))
+            loop.quit()
+
+        with patch.object(Gst, "parse_launch", synthetic), patch.object(media, "configure_screen"), \
+                patch.object(media, "configure_audio"):
+            rec = media.Recording(root, fps, ["dummy"], None, lambda: None, done,
+                                  profile=profile, segment_seconds=split)
+        numbered_video(rec.pipeline.get_by_name("screen"), video_frames, fps)
+        emitted = []
+
+        def count_frame(pad, info):
+            emitted.append(info.get_buffer().pts)
+            return Gst.PadProbeReturn.OK
+        rec.pipeline.get_by_name("rate").get_static_pad("src").add_probe(
+            Gst.PadProbeType.BUFFER, count_frame)
+        timeout = GLib.timeout_add_seconds(90, loop.quit)
+        rec.start()
+        if not results:
+            loop.run()
+        if not results:
+            rec.finish("timeout")
+            self.fail("Stream did not close")
+        GLib.source_remove(timeout)
+        folder, error = results[0]
+        self.assertIsNone(error)
+        paths = sorted(folder.iterdir())
+        self.assertEqual(len(paths), ceil(seconds / split))
+        frames = packets = samples = 0
+        numbers = []
+        for index, path in enumerate(paths, 1):
+            self.assertEqual(path.name, f"VSAR-{index:05d}.{profile.extension}")
+            data = json.loads(subprocess.check_output([
+                "ffprobe", "-v", "error", "-show_frames", "-of", "json",
+                "-show_entries", "frame=media_type,key_frame,nb_samples,pts_time", path]))
+            video = [f for f in data["frames"] if f["media_type"] == "video"]
+            self.assertEqual(video[0]["key_frame"], 1)
+            audio = [f for f in data["frames"] if f["media_type"] == "audio"]
+            self.assertTrue(audio)
+            if index > 1:
+                # The next packet may straddle a keyframe. Its start time on
+                # the global clock must agree with the decoded sample count.
+                start = frames * 48000 / fps + float(audio[0]["pts_time"]) * 48000
+                self.assertAlmostEqual(start, samples, delta=48, msg=path.name)
+            numbers.extend(decode_numbers(path))
+            frames += len(video)
+            samples += sum(f.get("nb_samples", 0) for f in data["frames"])
+            packets += int(subprocess.check_output([
+                "ffprobe", "-v", "error", "-select_streams", "a", "-count_packets",
+                "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", path]))
+        print(profile.title, len(paths), frames, packets, samples, flush=True)
+        self.assertEqual(len(emitted), video_frames)
+        self.assertEqual(frames, len(emitted))
+        self.assertEqual(len(numbers), len(emitted))
+        for i, number in enumerate(numbers):
+            self.assertEqual(number, i, f"frame {i} in {profile.title}")
+        self.assertGreaterEqual(samples, audio_samples)
+        self.assertLess(samples - audio_samples, 1024)
+        if profile.extension in ("webm", "mkv"):
+            self.assertEqual(samples, audio_samples)
+        self.assertEqual(packets, ceil(audio_samples / 1024) + 1
+                         if profile.encoder == "libx264" else audio_frames + 1)

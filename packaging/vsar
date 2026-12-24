@@ -1,0 +1,8 @@
+#!/usr/bin/python3 -I
+"""Use the system interpreter and the packaged private application modules."""
+import sys
+
+sys.path.insert(0, "/usr/share/vsar")
+from vsar.__main__ import run
+
+raise SystemExit(run())

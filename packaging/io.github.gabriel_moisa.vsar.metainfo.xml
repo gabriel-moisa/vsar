@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>io.github.gabriel_moisa.vsar</id>
+  <name>VSAR</name>
+  <summary>Record screens, windows and selected areas with sound</summary>
+  <summary xml:lang="ro">Înregistrează ecrane, ferestre și zone selectate cu sunet</summary>
+  <metadata_license>MIT</metadata_license>
+  <project_license>MIT</project_license>
+  <developer id="io.github.gabriel-moisa"><name>VSAR contributors</name></developer>
+  <url type="homepage">https://github.com/gabriel-moisa/vsar</url>
+  <url type="bugtracker">https://github.com/gabriel-moisa/vsar/issues</url>
+  <description>
+    <p>VSAR (Video Screen and Audio Recorder for Linux) records desktop video and saves PNG screenshots. Select a display,
+    a window or a rectangular region. Record a webcam alone or as a movable overlay. Mix microphone and system audio or make a silent recording.</p>
+    <p>Choose a locally supported format and split long sessions into numbered files.
+    Use the tray indicator to check recording status and control the recorder.</p>
+    <p xml:lang="ro">VSAR înregistrează ecranul cu sunet de la microfon sau de la sistem.
+    Poți salva capturi PNG și împărți înregistrările lungi în fișiere numerotate.</p>
+  </description>
+  <launchable type="desktop-id">io.github.gabriel_moisa.vsar.desktop</launchable>
+  <provides><binary>vsar</binary></provides>
+  <content_rating type="oars-1.1"/>
+  <releases><release version="0.1.0" date="2026-12-24"/></releases>
+</component>

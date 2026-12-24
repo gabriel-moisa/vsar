@@ -1,0 +1,14 @@
+[Desktop Entry]
+Type=Application
+Name=VSAR
+GenericName=Screen Recorder
+GenericName[ro]=Înregistrare ecran
+Comment=Record a screen, window, area or webcam with optional audio
+Comment[ro]=Înregistrează un ecran, o fereastră sau o zonă, cu sau fără sunet
+Exec=vsar
+Icon=io.github.gabriel_moisa.vsar
+Terminal=false
+Categories=AudioVideo;Video;Recorder;GTK;
+Keywords=screen;capture;screenshot;recording;microphone;webcam;
+Keywords[ro]=ecran;captură;înregistrare;microfon;
+StartupNotify=true

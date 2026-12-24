@@ -1,0 +1,14 @@
+#!/usr/bin/make -f
+
+%:
+	dh $@
+
+override_dh_auto_test:
+	desktop-file-validate packaging/io.github.gabriel_moisa.vsar.desktop
+	PYTHONDONTWRITEBYTECODE=1 /usr/bin/python3 -m unittest tests.test_compat
+
+override_dh_python3:
+	dh_python3 /usr/share/vsar
+
+override_dh_compress:
+	dh_compress -X.md
