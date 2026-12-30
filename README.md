@@ -6,19 +6,84 @@ Record a monitor, window, selected area, webcam or audio alone. Add a movable ca
 
 ![VSAR with compact WebM selected, system audio on and webcam and microphone off](docs/vsar.png)
 
-## Install on Ubuntu
+## Install from a release
 
-Download the `.deb` from [Releases](https://github.com/gabriel-moisa/vsar/releases) and run these commands from the download directory.
+Starting with 0.4.0, releases include a standalone installer. Check that [the release](https://github.com/gabriel-moisa/vsar/releases/latest) has an `install-vsar.sh` asset. On Ubuntu, Debian, CachyOS, Arch Linux, Fedora or openSUSE run the following command as a regular user in a new directory.
 
 ```sh
-sudo apt install ./vsar_0.2.0-1_all.deb
+curl -fLSs https://github.com/gabriel-moisa/vsar/releases/latest/download/install-vsar.sh -o install-vsar.sh && sh install-vsar.sh
+```
+
+If curl is missing on Ubuntu, run `sudo apt update && sudo apt install curl` first. The installer detects the distribution, downloads the matching package, checks its SHA-256 against the value in the installer and invokes the package manager. Only installation needs administrator privileges. To review the script first, run the download step on its own.
+
+Use `sh install-vsar.sh --download-only` to save a package, `--verify-only` to check a download or `--flatpak` for the x86-64 Flatpak. To transfer an installer between computers, copy the script and the matching package together, then use `sh install-vsar.sh --local`. Dependencies may still require an internet connection. If you have the full set of release files, see [release verification and packaging](docs/releases.md).
+
+Launch VSAR from the applications menu or run `vsar`. Check the installed version and capture capabilities with `vsar --version` and `vsar --check`.
+
+## Install VSAR 0.4.0 locally
+
+The current checkout builds installable packages. Public releases can lag behind this checkout. From a prepared checkout, run `./install.sh` as a regular user. It selects a matching package in `dist/` or builds one if it is missing. Launch **VSAR** from the desktop applications menu or run `vsar` from any directory. Check the installed version with `vsar --version`. Only the package manager needs administrator privileges.
+
+For a new local build after editing code, rebuild the package first. Each package includes the application, icon, desktop launcher and manual. Local packages are unsigned.
+
+## Install on CachyOS or Arch Linux
+
+From a current checkout, run these commands as a regular user on an up-to-date system.
+
+```sh
+sudo pacman -S --needed base-devel
+./install.sh
 vsar --check
 vsar
 ```
 
-Alternatively, download and extract `vsar-0.2.0-installer.tar.gz`, enter the extracted folder and run `./install.sh`. The script uses APT to install the included package and resolve dependencies. Only installation needs administrator privileges.
+The installer uses a local Arch package or builds one with makepkg. To install a downloaded package directly, use `sudo pacman -U ./vsar-0.4.0-1-any.pkg.tar.zst`. Pacman asks for authorization to install dependencies and VSAR. To build without installing VSAR, run `./build-arch.sh`. To remove it, run `sudo pacman -R vsar`. The Ubuntu release installer contains only a Debian package.
+
+Use the portal backend for your desktop. Plasma uses `xdg-desktop-portal-kde`, GNOME uses `xdg-desktop-portal-gnome`, Hyprland uses `xdg-desktop-portal-hyprland` and Sway uses `xdg-desktop-portal-wlr`. Window capture depends on the backend. Audio needs a running PulseAudio server or `pipewire-pulse`. Optional packages include `ffmpeg` for H.264 and `v4l-utils` for camera controls.
+
+The [CachyOS test](docs/testing.md) used KDE Plasma on Wayland in an isolated live VM. The Arch package was also tested in a separate Arch environment.
+
+## Install on Ubuntu
+
+For a local build run these commands in the project directory. When installing a downloaded [release](https://github.com/gabriel-moisa/vsar/releases), use the filename and path of that release.
+
+```sh
+sudo apt install ./dist/vsar_0.4.0-1_all.deb
+vsar --check
+vsar
+```
+
+Alternatively, download and extract `vsar-0.4.0-installer.tar.gz`, enter the extracted folder and run `./install.sh`. The script uses APT to install the included package and resolve dependencies. Only installation needs administrator privileges.
 
 Launch **VSAR** from the applications menu or a terminal. To uninstall, run `sudo apt remove vsar`. Recordings and screenshots are kept. This project build is unsigned and distributed independently of the official Ubuntu archive. It adds no repositories or background services.
+
+## Fedora, openSUSE and Flatpak
+
+For an RPM, use `sudo dnf install ./dist/rpm/fedora/vsar-0.4.0-1.fedora.noarch.rpm` or `sudo zypper install ./dist/rpm/opensuse/vsar-0.4.0-1.opensuse.noarch.rpm`. To build with rpmbuild, use `./build-rpm.sh fedora` or `./build-rpm.sh opensuse`. These packages still need a native desktop test.
+
+To install a bundle, run `flatpak install --user ./dist/flatpak/vsar-0.4.0-x86_64.flatpak`. Launch it from the menu or use `flatpak run io.github.gabriel_moisa.vsar`. To build locally, install the GNOME 50 runtime with `flatpak install --user flathub org.gnome.Platform//50` and run `./build-flatpak.sh`. Flatpak has access to Videos, the desktop portals, graphics, PulseAudio and the network for updates. Other folders use the file chooser. Direct webcam access and the tray may be unavailable in the sandbox. Prefer the native package for V4L2.
+
+## Updates
+
+In **Studio → Settings** choose **Check for updates** or run `vsar --check-update`. An optional startup check contacts GitHub at most once per day after a successful check. A new version adds an arrow to Studio. No background service runs. Checking never sends media or settings.
+
+Choose **Install update…** while idle or run `vsar --update` and confirm. VSAR checks the latest stable release in this repository. It requires the expected filename for the platform, the size and the GitHub asset SHA-256 digest. The digest checks the download against GitHub metadata. It is not a separate publisher signature. With missing metadata, use the releases link and review the package manually. The system package manager handles native upgrades via polkit or sudo. The Flatpak build opens the verified bundle in the host software center. Quit VSAR completely and reopen it after upgrading. On older releases, install the new package once to get these controls.
+
+## Studio in 0.4.0
+
+- **Capture** controls target bitrate, minimize on start, a local start date and time (`YYYY-MM-DD HH:MM`) and a stop limit in minutes of active recording. Keep VSAR running and the desktop awake. The portal may require confirmation at start. The free-space estimate uses the observed file size and leaves a 512 MiB reserve.
+- **Replay** replaces continuous saving. Select WebM and Single file, then choose 30, 60 or 120 seconds. **Ctrl+B** exports recent complete segments. Stop also saves the last buffer. Boundaries follow keyframes, usually about two seconds apart. FFmpeg and ffprobe are required.
+- **Audio** controls each recording input from 0 to 200% and allows live muting. **Ctrl+M** toggles the active microphone. With separate tracks, system audio is first and the microphone second. A player may play one track at a time.
+- **Effects** adds a PNG logo and an interactive presentation preview. Draw, undo, clear, point or click in the preview. Keep the preview outside the recorded area. Pointer effects use only that panel. VSAR does not monitor global mouse events.
+- **Settings** offers light, dark or system colors and English, Romanian or the system language. Restart to apply a new language. **Ctrl+R** starts or stops capture. Optional [global shortcuts](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html) require the desktop's approval. The desktop can change the requested Ctrl+Shift+R, P, M and B combinations.
+- **History** lists VSAR media in the selected folder and numbered session folders. Open a file in your default player. FFmpeg provides thumbnails and **Recover copy** for unfinished recordings. Recovery leaves the original .part intact. A truncated file without stream metadata can be unrecoverable.
+
+## Recording controls
+
+- **Pause / Resume** works in the main window (Ctrl+P) and tray. The timer and recording skip the pause. Devices and the portal session stay connected. Choose **Stop and save** to finish even while paused.
+- **Audio meters** show the peak from each enabled input before mixing. The range is −60 to 0 dBFS. Red indicates a peak at or above −1 dBFS.
+- **H.264 hardware encoding** is optional. In **Format**, look for VA-API, Intel QSV or NVENC. VSAR checks FFmpeg with three generated frames per candidate. This does not guarantee every resolution works. For software encoding select **MP4 · H.264 + AAC**.
+- **Preferences** include source mode, frame rate, audio and video formats, countdown, split interval, destination and device selections. VSAR writes them to `$XDG_CONFIG_HOME/vsar/preferences.json` (normally `~/.config/vsar/preferences.json`) on start of recording and window close. The microphone and webcam overlay start off on each launch. Missing folders fall back to the default videos directory. Reselect any disconnected audio device.
 
 ## Choose what to record
 
@@ -85,9 +150,10 @@ VSAR offers profiles supported by the installed plugins and codecs.
 | WebM · VP8 | Adaptive VP8 | Opus 128 kbit/s | Lower CPU demand on some machines |
 | MP4 · H.264 + AAC | H.264, 8-bit YUV 4:2:0 | AAC 128 kbit/s | Sharing with a wide range of players |
 | MKV · VP8 | Adaptive VP8 | Opus 128 kbit/s | Matroska workflows |
+| MP4 · H.264 · VA-API, Intel QSV or NVENC | Hardware H.264, target 4 Mbit/s | AAC 128 kbit/s | Offload encoding to a supported GPU |
 | MP4 · VP9 | VP9, target 3.2 Mbit/s | Opus 128 kbit/s | Players supporting VP9 and Opus in MP4 |
 
-Actual size varies with motion and content. H.264 uses the system FFmpeg with libx264 and AAC, passing frames through memory. Odd dimensions are padded by one pixel as needed. For slower computers, try 15 fps or a smaller area.
+Actual size varies with motion and content. H.264 uses the system FFmpeg with libx264 or a supported hardware encoder, passing frames through memory. Odd dimensions are padded by one pixel as needed. For slower computers, try 15 fps or a smaller area.
 
 VSAR checks free space before starting and every half second while recording. Below 512 MiB it attempts to stop and finalize the file. A crash or full disk may leave an unfinished `.part` file.
 
@@ -97,22 +163,9 @@ VSAR checks free space before starting and every half second while recording. Be
 
 Use WebM for the closest match to the original audio duration. MP4 may include codec padding. In [split MP4 tests](docs/testing.md#debian-unstable-follow-up), FFmpeg 9.1 trimmed a small amount of audio during playback. A player opening separate files can pause between them. The continuity tests below check the actual decoded media. Hardware overload, device disconnection and power loss can still interrupt capture.
 
-## Run from source
+## Build an Ubuntu package
 
-On Ubuntu GNOME install the system packages below. For other desktops choose the matching portal backend. Keep the existing PulseAudio or PipeWire audio service.
-
-```sh
-sudo apt install git python3-gi python3-gi-cairo gir1.2-dbusmenu-glib-0.4 \
-  gir1.2-gtk-4.0 gir1.2-gdkpixbuf-2.0 gir1.2-gstreamer-1.0 \
-  gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-pipewire \
-  pipewire pipewire-bin pulseaudio-utils v4l-utils ffmpeg xdg-desktop-portal xdg-desktop-portal-gnome
-git clone https://github.com/gabriel-moisa/vsar.git
-cd vsar
-./run.sh --check
-./run.sh
-```
-
-For a local installer, follow the [build instructions](docs/ubuntu.md), then run `./build-deb.sh` and `./install.sh`. The installer expects a prebuilt package beside the script or in `dist/`.
+Install the [build dependencies](docs/ubuntu.md), then run `./build-deb.sh` and `./install.sh`. The installer uses APT to resolve runtime dependencies. Use the portal backend for your desktop and keep your existing audio service.
 
 ## Compatibility and troubleshooting
 
@@ -136,7 +189,7 @@ Ubuntu 22.04 uses the older GTK folder chooser and lacks VP9 in its MP4 muxer. H
 ## Testing
 
 ```sh
-/usr/bin/python3 -m unittest tests.test_compat tests.test_segments
+/usr/bin/python3 -m unittest discover
 ./tests/integration.sh
 ```
 
@@ -148,7 +201,7 @@ count after splitting 605 seconds of audio-only Opus and FLAC.
 
 The integration script requires Xvfb, xauth, dbus-daemon, gstreamer1.0-tools, pipewire-pulse and WirePlumber with the policy profile. It uses private services, a virtual display, simulated desktop portals, a tray host, silent audio and test-pattern cameras. It checks placement by reading pixels from the decoded video. See the [hardware test notes](docs/testing.md) for separate Logitech BRIO measurements.
 
-When reporting a problem, include the Ubuntu release, session type, format, steps and relevant diagnostic lines. Remove private paths and device names from the report. [Open an issue](https://github.com/gabriel-moisa/vsar/issues).
+When reporting a problem, include the Linux distribution and release, session type, format, steps and relevant diagnostic lines. Remove private paths and device names from the report. [Open an issue](https://github.com/gabriel-moisa/vsar/issues).
 
 ## License and credits
 

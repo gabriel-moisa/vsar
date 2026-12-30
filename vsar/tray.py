@@ -1,7 +1,10 @@
 """StatusNotifierItem for GTK 4, using the session bus and a native D-Bus menu."""
+from .i18n import tr
 from functools import lru_cache
 import math
 import sys
+
+from .packages import package
 
 import gi
 from gi.repository import Gio, GLib
@@ -48,20 +51,21 @@ def check():
     try:
         libraries()
     except (ValueError, ImportError):
-        return False, "Install gir1.2-dbusmenu-glib-0.4 and python3-cairo."
+        return False, package("Install gir1.2-dbusmenu-glib-0.4 and python3-cairo.",
+                              "Install libdbusmenu-glib and python-cairo.")
     try:
         bus = Gio.bus_get_sync(Gio.BusType.SESSION)
         result = bus.call_sync(WATCHER, WATCH_PATH, PROPERTIES, "Get",
                                GLib.Variant("(ss)", (WATCHER, "IsStatusNotifierHostRegistered")),
                                None, Gio.DBusCallFlags.NO_AUTO_START, 1500, None)
         if result.unpack()[0]:
-            return True, "StatusNotifier host available"
+            return True, tr("StatusNotifier host available")
     except GLib.Error:
         pass
     return False, "No tray host detected. On GNOME, enable AppIndicators."
 
 
-@lru_cache(maxsize=3)
+@lru_cache(maxsize=4)
 def icon(state):
     """Draw a hollow ring, a busy bar or a solid red disc in network-order ARGB."""
     _, cairo = libraries()
@@ -80,6 +84,11 @@ def icon(state):
         if state == "recording":
             pen.set_source_rgb(1, 0.15, 0.22)
             pen.arc(11, 11, 6.5, 0, math.tau)
+            pen.fill()
+        elif state == "paused":
+            pen.set_source_rgb(1, 0.75, 0.2)
+            pen.rectangle(7, 6, 3, 10)
+            pen.rectangle(12, 6, 3, 10)
             pen.fill()
         elif state == "busy":
             pen.set_source_rgb(1, 0.75, 0.2)
@@ -119,11 +128,15 @@ class Tray:
             return entry
 
         self.status = add("VSAR")
-        add("Show VSAR", window.present)
-        self.toggle = add("Start recording", self._toggle)
-        self.photo = add("Take screenshot", window._take_photo)
-        add("Open output folder", window._open_folder)
-        add("Quit VSAR", window.quit)
+        add(tr("Show VSAR"), window.present)
+        self.toggle = add(tr("Start recording"), self._toggle)
+        self.pause = add(tr("Pause"), window._pause)
+        self.mute = add(tr("Mute microphone"), window.toggle_mic)
+        self.replay = add(tr("Save replay"), window.export_replay)
+        add(tr("Studio"), window.studio.present)
+        self.photo = add(tr("Take screenshot"), window._take_photo)
+        add(tr("Open output folder"), window._open_folder)
+        add(tr("Quit VSAR"), window.quit)
         self.server.set_root(root)
         self.props = {
             "Category": GLib.Variant("s", "ApplicationStatus"),
@@ -209,20 +222,26 @@ class Tray:
         win = self.window
         self.toggle.property_set_bool("enabled", win.action.get_sensitive())
         self.photo.property_set_bool("enabled", win.photo.get_sensitive())
+        self.replay.property_set_bool("enabled", win.replay_btn.get_visible())
+        self.mute.property_set_bool("enabled", win.microphone.get_active())
+        self.mute.property_set("label", tr("Unmute microphone") if win.studio.mutes[1].get_active()
+                               else tr("Mute microphone"))
         if self.state == win.state:
             return
         self.state = win.state
         rec = self.state == "recording"
-        status = {"idle": "Idle", "recording": "REC", "saving": "Saving",
-                  "countdown": "Countdown", "starting": "Starting"}.get(self.state, "Selecting")
+        self.pause.property_set_bool("enabled", rec or self.state == "paused")
+        self.pause.property_set("label", tr("Resume") if self.state == "paused" else tr("Pause"))
+        status = {"scheduled": tr("Scheduled"), "idle": tr("Idle"), "recording": "REC", "saving": tr("Saving"), "paused": tr("Paused"),
+                  "countdown": tr("Countdown"), "starting": tr("Starting")}.get(self.state, tr("Selecting"))
         title = f"VSAR · {status}"
         self.status.property_set("label", title)
-        self.toggle.property_set("label", win.action.get_label() or "Start recording")
+        self.toggle.property_set("label", win.action.get_label() or tr("Start recording"))
         label = "REC" if rec else ""
         changed = {
             "Title": GLib.Variant("s", title),
             "ToolTip": GLib.Variant("(sa(iiay)ss)", ("", [], "VSAR", status)),
-            "IconPixmap": icon(self.state if self.state in ("idle", "recording") else "busy"),
+            "IconPixmap": icon(self.state if self.state in ("idle", "recording", "paused") else "busy"),
             "XAyatanaLabel": GLib.Variant("s", label),
         }
         self.props.update(changed)

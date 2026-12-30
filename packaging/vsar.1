@@ -1,9 +1,9 @@
-.TH VSAR 1 "December 2026" "VSAR 0.2.0" "User Commands"
+.TH VSAR 1 "December 2026" "VSAR 0.4.0" "User Commands"
 .SH NAME
 vsar \- record a screen, window or region and take screenshots
 .SH SYNOPSIS
 .B vsar
-.RB [ \-\-check " | " \-\-version " | " \-\-help ]
+.RB [ \-\-check " | " \-\-check-update " | " \-\-update " | " \-\-version " | " \-\-help ]
 .SH DESCRIPTION
 VSAR (Video Screen and Audio Recorder for Linux) is a GTK desktop recorder.
 Screen selection uses the desktop
@@ -25,11 +25,33 @@ screenshots are available.
 .PP
 Long recordings can be split at key frames into numbered files in a
 private directory. A file ending in .part may be incomplete.
+Use Ctrl+P in the main window to pause and resume. Sources stay connected
+while paused. Stop and save also works from pause. Level meters show
+the input peaks before mixing. Hardware H.264 formats are listed after a
+short encoding test with generated frames.
+.PP
+Open Studio to set video quality or recording limits, schedule a local
+start, adjust audio levels or record separate audio tracks. Keep VSAR
+running for scheduled starts. The desktop can still ask for a source.
+Control recording with Ctrl+R and microphone mute with Ctrl+M.
+.PP
+WebM replay mode keeps recent segments instead of a continuous recording.
+Ctrl+B saves the current buffer. Stopping exports the last buffer.
+Use History to open files or try recovering a copy of an unfinished file.
+FFmpeg and ffprobe are needed for replay and recovery.
 .SH OPTIONS
 .TP
 .B \-\-check
 Report available resources and formats without recording. Exit with status
 1 if a required resource is missing, or 0 otherwise.
+.TP
+.B \-\-check-update
+Query the latest stable release on GitHub without installing a package.
+.TP
+.B \-\-update
+Ask before downloading the matching package, verify its size and SHA-256
+against the release metadata and hand it to the system installer.
+Restart VSAR to use the new version.
 .TP
 .B \-\-version
 Print the application version.
@@ -37,5 +59,8 @@ Print the application version.
 .B \-\-help
 Print a short usage message.
 .SH FILES
+.I ~/.config/vsar/preferences.json
+stores preferences under the XDG configuration directory.
+.PP
 .I /usr/share/doc/vsar/
 contains further documentation.

@@ -1,4 +1,5 @@
 """Select a rectangle in source pixels from a scaled monitor preview."""
+from .i18n import tr
 
 import gi
 gi.require_version("Gtk", "4.0")
@@ -9,19 +10,19 @@ from gi.repository import Gdk, Gtk
 
 class RegionPicker(Gtk.Window):
     def __init__(self, parent, image, selected, cancel):
-        super().__init__(transient_for=parent, modal=True, title="Select an area",
+        super().__init__(transient_for=parent, modal=True, title=tr("Select an area"),
                          default_width=920, default_height=600)
         self.image = image
         self.width, self.height = image.get_width(), image.get_height()
         self.start = self.rect = None
         self.selected, self.cancel = selected, cancel
         bar = Gtk.HeaderBar(show_title_buttons=False)
-        self.size = Gtk.Label(label="Drag to select an area")
+        self.size = Gtk.Label(label=tr("Drag to select an area"))
         bar.set_title_widget(self.size)
-        discard = Gtk.Button(label="Cancel")
+        discard = Gtk.Button(label=tr("Cancel"))
         discard.connect("clicked", lambda *_: self.close())
         bar.pack_start(discard)
-        self.accept = Gtk.Button(label="Use area", sensitive=False)
+        self.accept = Gtk.Button(label=tr("Use area"), sensitive=False)
         self.accept.add_css_class("suggested-action")
         self.accept.connect("clicked", self._accept)
         bar.pack_end(self.accept)
@@ -79,7 +80,7 @@ class RegionPicker(Gtk.Window):
         self.rect = min(x1, x2), min(y1, y2), w, h
         valid = w >= 16 and h >= 16
         self.accept.set_sensitive(valid)
-        self.size.set_text(f"{w} × {h} px" if valid else "Select at least 16 × 16 px")
+        self.size.set_text(f"{w} × {h} px" if valid else tr("Select at least 16 × 16 px"))
         self.canvas.queue_draw()
 
     def _draw(self, canvas, cr, width, height):

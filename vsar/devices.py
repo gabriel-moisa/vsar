@@ -1,4 +1,5 @@
 """Audio device menu, refreshed whenever the user opens it."""
+from .i18n import tr
 
 import gi
 gi.require_version("Gtk", "4.0")
@@ -12,34 +13,41 @@ class DeviceMenu(Gtk.MenuButton):
         super().__init__(direction=Gtk.ArrowType.DOWN, valign=Gtk.Align.CENTER)
         self.kind, self.switch = kind, switch
         self.selected = None
-        self.description = "Default"
-        self.caption = Gtk.Label(label="Default", max_width_chars=15,
+        self.description = tr("Default")
+        self.caption = Gtk.Label(label=tr("Default"), max_width_chars=15,
                                  ellipsize=Pango.EllipsizeMode.END)
         self.set_child(self.caption)
         self.set_always_show_arrow(True)
-        self.set_tooltip_text("Select audio device")
+        self.set_tooltip_text(tr("Select audio device"))
         self.menu = Gtk.Popover()
         self.set_popover(self.menu)
         self.menu.connect("show", self._refresh)
         switch.connect("notify::active", self._sync)
         self._sync()
 
+    def restore(self, key, description):
+        # Resolve against live devices at recording time, as for manual picks.
+        if isinstance(key, str) and key:
+            self.selected = key
+            self.description = description if isinstance(description, str) and description else key
+            self._sync()
+
     def _sync(self, *_):
-        self.caption.set_text(self.description if self.switch.get_active() else "None")
-        self.set_tooltip_text(self.description if self.switch.get_active() else "Audio source off")
+        self.caption.set_text(self.description if self.switch.get_active() else tr("None"))
+        self.set_tooltip_text(self.description if self.switch.get_active() else tr("Audio source off"))
 
     def _refresh(self, *_):
         listing = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
-        off = Gtk.Button(label=("    " if self.switch.get_active() else "✓  ") + "None")
+        off = Gtk.Button(label=("    " if self.switch.get_active() else "✓  ") + tr("None"))
         off.add_css_class("flat")
-        off.set_tooltip_text("Disable this audio source")
+        off.set_tooltip_text(tr("Disable this audio source"))
         off.connect("clicked", self._disable)
         listing.append(off)
         try:
             choices = available(self.kind)
             default = pactl("get-default-" + self.kind)
             default_name = choices.get(default, ("unavailable",))[0]
-            options = [(None, f"Default · {default_name}")]
+            options = [(None, tr("Default") + " · " + default_name)]
             options.extend((key, value[0]) for key, value in choices.items())
             for key, description in options:
                 button = Gtk.Button()
@@ -63,7 +71,7 @@ class DeviceMenu(Gtk.MenuButton):
 
     def _pick(self, button, key, description):
         self.selected = key
-        self.description = description if key else "Default"
+        self.description = description if key else tr("Default")
         self.switch.set_active(True)
         self._sync()
         self.popdown()

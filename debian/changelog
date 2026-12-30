@@ -1,3 +1,19 @@
+vsar (0.4.0-1) UNRELEASED; urgency=medium
+
+  * Add Studio, replay, recovery, scheduling, presentations and audio controls.
+  * Add bilingual UI, packaging options and automated tests.
+  * Support explicit package upgrades and opt-in release checks.
+
+ -- Gabriel Moisa <36522568+gabriel-moisa@users.noreply.github.com>  Thu, 31 Dec 2026 00:25:00 +0200
+
+vsar (0.3.0-1) UNRELEASED; urgency=medium
+
+  * Add pause, resume, audio meters and local preferences.
+  * Probe optional VA-API, Intel QSV and NVENC H.264 encoders.
+  * Include Arch packaging and distribution-specific diagnostic hints.
+
+ -- Gabriel Moisa <36522568+gabriel-moisa@users.noreply.github.com>  Thu, 31 Dec 2026 00:00:00 +0200
+
 vsar (0.2.0-1) UNRELEASED; urgency=medium
 
   * Initial local package with desktop launcher and resource checks.

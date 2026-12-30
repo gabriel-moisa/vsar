@@ -175,3 +175,50 @@ class ScreenCast(PortalRequest):
             self._close_handle(self.session, SESSION)
         if self.fd is not None:
             os.close(self.fd)
+
+
+class Shortcuts(PortalRequest):
+    """Only use shortcuts the desktop explicitly grants to this session."""
+    interface = "org.freedesktop.portal.GlobalShortcuts"
+
+    def __init__(self, actions, ready, failed):
+        super().__init__(ready, failed)
+        self.actions = actions
+        self.session = self.activation = self.ended = None
+
+    def start(self):
+        self._request("CreateSession", "", (), {"session_handle_token": token()}, self._created)
+
+    def _created(self, details):
+        self.session = details["session_handle"]
+        self.activation = self.bus.signal_subscribe(
+            DEST, self.interface, "Activated", ROOT, None, Gio.DBusSignalFlags.NONE,
+            self._activated)
+        self.ended = self.bus.signal_subscribe(
+            DEST, SESSION, "Closed", self.session, None, Gio.DBusSignalFlags.NONE,
+            self._ended)
+        shortcuts = [(key, {"description": GLib.Variant("s", description),
+                            "preferred_trigger": GLib.Variant("s", trigger)})
+                     for key, (description, trigger, _) in self.actions.items()]
+        self._request("BindShortcuts", "oa(sa{sv})s", (self.session, shortcuts, ""), {},
+                      lambda result: self.ready(result["shortcuts"]))
+
+    def _activated(self, bus, sender, path, interface, signal, params):
+        session, key, *_ = params.unpack()
+        if not self.closed and session == self.session and key in self.actions:
+            self.actions[key][2]()
+
+    def _ended(self, *_):
+        self.session = None
+        if not self.closed:
+            self.failed(None)
+
+    def close(self):
+        if self.closed:
+            return
+        super().close()
+        for subscription in (self.activation, self.ended):
+            if subscription:
+                self.bus.signal_unsubscribe(subscription)
+        if self.session:
+            self._close_handle(self.session, SESSION)

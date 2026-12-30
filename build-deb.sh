@@ -19,7 +19,7 @@ trap 'rm -r -- "$work"' EXIT
 base="vsar-$upstream"
 mkdir "$work/$base"
 tar --exclude=__pycache__ --exclude='*.pyc' -cf "$work/source.tar" \
-    vsar packaging tests docs LICENSE README.md README.ro.md run.sh install.sh build-deb.sh
+    vsar packaging tests docs LICENSE README.md README.ro.md install.sh build-deb.sh build-arch.sh build-rpm.sh build-flatpak.sh
 tar -xf "$work/source.tar" -C "$work/$base"
 tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$release" \
     -C "$work" -cJf "$work/vsar_${upstream}.orig.tar.xz" "$base"
@@ -29,4 +29,11 @@ cp -R debian "$work/$base/"
     dpkg-buildpackage -F -us -uc "$@"
 )
 cp "$work"/vsar_* "$dest/"
+if [ -f "$work/vsar_${version}_all.deb" ]; then
+    bundle="$base-installer"
+    mkdir "$work/$bundle"
+    cp install.sh "$work/vsar_${version}_all.deb" "$work/$bundle/"
+    tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$release" \
+        -C "$work" -czf "$dest/$bundle.tar.gz" "$bundle"
+fi
 printf 'Package available at %s/vsar_%s_all.deb\n' "$dest" "$version"

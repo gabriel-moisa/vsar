@@ -1,4 +1,5 @@
 """Run only via integration.sh on a private D-Bus and PipeWire daemon."""
+from datetime import datetime, timedelta
 import json
 import os
 from pathlib import Path
@@ -10,12 +11,21 @@ from unittest.mock import patch
 
 from gi.repository import Gio, GLib
 
-from vsar import portal, tray, webcam
+from vsar import portal, preferences, tray, updates, webcam
 from vsar.window import Gtk, Window
 
 SESSION = portal.ROOT + "/session/test/vsar"
 XML = f"""
 <node>
+  <interface name="{portal.Shortcuts.interface}">
+    <method name="CreateSession">
+      <arg type="a{{sv}}"/><arg type="o" direction="out"/>
+    </method>
+    <method name="BindShortcuts">
+      <arg type="o"/><arg type="a(sa{{sv}})"/><arg type="s"/>
+      <arg type="a{{sv}}"/><arg type="o" direction="out"/>
+    </method>
+  </interface>
   <interface name="{portal.SCREENSHOT}">
     <property name="version" type="u" access="read"/>
     <method name="Screenshot">
@@ -77,6 +87,10 @@ class PortalStub:
         result = {}
         if method == "CreateSession":
             result["session_handle"] = GLib.Variant("s", SESSION)
+        if method == "BindShortcuts":
+            shortcuts = [(key, {"trigger_description": GLib.Variant("s", props["preferred_trigger"])})
+                         for key, props in params.unpack()[1]]
+            result["shortcuts"] = GLib.Variant("a(sa{sv})", shortcuts)
         if method == "SelectSources":
             self.source_type = params.unpack()[-1]["types"]
         if method == "Screenshot":
@@ -245,6 +259,12 @@ class Integration(unittest.TestCase):
                 self.wait_for(lambda: win.state == "recording")
                 self.assertIsNone(win.portal)
                 self.assertEqual(win.recording.sources, ["audio0"])
+                self.assertEqual(win.active_bars, [win.bars[i]])
+                self.wait_for(lambda: win.active_bars[0].get_tooltip_text())
+                win.pause.emit("clicked")
+                self.assertEqual(win.state, "paused")
+                self.click_tray(host, "Resume")
+                self.wait_for(lambda: win.state == "recording")
                 self.wait_for(lambda: win.clock.get_text() >= "00:00:01")
                 win.action.emit("clicked")
                 self.wait_for(lambda: win.state == "idle")
@@ -255,6 +275,81 @@ class Integration(unittest.TestCase):
         win.video.set_selected(0)
         win.system.set_active(True)
 
+    def check_studio(self, win, host):
+        studio = win.studio
+        for theme in (0, 2, 1):
+            studio.theme.set_selected(theme)
+        win.system.set_active(True)
+        win.microphone.set_active(True)
+        studio.bind_keys()
+        self.wait_for(lambda: "CTRL+SHIFT+m" in studio.key_text.get_text())
+        host.bus.emit_signal(None, portal.ROOT, portal.Shortcuts.interface, "Activated",
+                             GLib.Variant("(osta{sv})", (SESSION, "mute", 1, {})))
+        self.wait_for(lambda: studio.mutes[1].get_active())
+        win.toggle_mic()
+        studio.disconnect_keys()
+        newer = updates.Release("v99.1.0", "deb", "vsar_99.1.0-1_all.deb")
+        with patch.object(updates, "check", return_value=newer), patch.object(updates, "install") as install:
+            studio.check_btn.emit("clicked")
+            self.wait_for(lambda: studio.install_btn.get_visible())
+            studio.install_btn.emit("clicked")
+            dialog = next(d for d in Gtk.Window.list_toplevels() if isinstance(d, Gtk.MessageDialog))
+            dialog.response(Gtk.ResponseType.CANCEL)
+            install.assert_not_called()
+        studio.quality.set_selected(4)
+        studio.rate.set_value(2500)
+        self.assertEqual(studio.bitrate, 2500000)
+        studio.separate.set_active(True)
+        studio.drawing.set_active(True)
+        studio.pointer.set_active(True)
+        studio.set_logo(str(Path("docs/vsar.png").resolve()))
+        studio.replay.set_selected(1)
+        studio.duration.set_value(1)
+        win.schedule(datetime.now() + timedelta(seconds=1))
+        self.assertEqual(win.state, "scheduled")
+        self.wait_for(lambda: win.state == "recording", seconds=8)
+        self.assertFalse(studio.install_btn.get_sensitive())
+        out = win.recording.output
+        pipe = win.recording.pipeline
+        studio.volumes[0].set_value(75)
+        self.assertAlmostEqual(pipe.get_by_name("gain0").get_property("volume"), .75)
+        self.click_tray(host, "Mute microphone")
+        self.wait_for(lambda: pipe.get_by_name("gain1").get_property("mute"))
+        win.toggle_mic()
+        self.assertFalse(pipe.get_by_name("gain1").get_property("mute"))
+        self.wait_for(lambda: win.board and win.board.rect[2] > 1)
+        win.board.pen.set_selected(1)
+        win.board.press(None, 1, 150, 100)
+        win.board.move(None, 400, 250)
+        win.board.release()
+        self.assertEqual(len(win.overlay.lines[0][1]), 2)
+        self.wait_for(lambda: out.count >= 1, seconds=9)
+        win.export_replay()
+        self.wait_for(lambda: not win.exporting)
+        self.assertIn("Replay saved", win.photo_info.get_text())
+        win.begin -= 61
+        self.wait_for(lambda: win.state == "idle", seconds=10)
+        self.assertFalse(out.folder.exists())
+        clips = list(win.folder.glob("VSAR-Replay-*.webm"))
+        self.assertEqual(len(clips), 2)
+        for clip in clips:
+            streams = subprocess.check_output(["ffprobe", "-v", "error", "-show_entries",
+                "stream=codec_type", "-of", "csv=p=0", clip], text=True).splitlines()
+            self.assertCountEqual(streams, ["video", "audio", "audio"])
+            subprocess.run(["ffmpeg", "-v", "error", "-xerror", "-i", clip,
+                            "-map", "0", "-f", "null", "-"], check=True)
+        studio.book.set_current_page(4)
+        studio.present()
+        self.wait_for(lambda: studio.items.get_first_child())
+        studio.close()
+        studio.book.set_current_page(0)
+        studio.set_logo("")
+        studio.drawing.set_active(False)
+        studio.pointer.set_active(False)
+        studio.separate.set_active(False)
+        studio.replay.set_selected(0)
+        studio.duration.set_value(0)
+
     def test_capture(self):
         self.assertEqual(os.environ["PIPEWIRE_RUNTIME_DIR"], os.environ["HOME"])
         stub = PortalStub()
@@ -262,6 +357,17 @@ class Integration(unittest.TestCase):
         app.register()
         self.win = win = Window(app, {"AvailableSourceTypes": 3, "AvailableCursorModes": 2})
         win.folder = Path.home() / "Clips"
+        win.folder.mkdir()
+        win._show_folder()
+        preferences.write({"folder": str(win.folder / "unmounted"), "camera": "/missing",
+                           "fps": 48, "video": "Webcam", "video_format": "MP4 · H.264 · Missing"})
+        win._restore_preferences()
+        self.assertEqual(win.folder, Path.home() / "Clips")
+        self.assertTrue(win.audio_only)
+        self.assertEqual(win.frame_rate, 30)
+        win.video.set_selected(0)
+        self.assertEqual(win.profiles[win.format.get_selected()].encoder, "libx264")
+        win.format.set_selected(0)
         win.present()
         self.assertFalse(win.tray.available)
         host = TrayHost(stub.bus)
@@ -317,6 +423,18 @@ class Integration(unittest.TestCase):
         self.assertNotEqual(active["IconPixmap"], idle["IconPixmap"])
         self.assertEqual(win.devices, ["vsar_dummy.monitor", "vsar_mic"])
         self.assertEqual(stub.source_type, 1)
+        self.assertTrue(win.meters.get_visible())
+        self.wait_for(lambda: all(b.get_tooltip_text() for b in win.bars))
+        self.click_tray(host, "Pause")
+        self.wait_for(lambda: win.state == "paused")
+        self.assertEqual(self.tray_properties(host)["Title"], "VSAR · Paused")
+        frozen = win.clock.get_text()
+        until = time.monotonic() + 1.3
+        self.wait_for(lambda: time.monotonic() >= until)
+        self.assertEqual(win.clock.get_text(), frozen)
+        self.assertTrue(all(b.get_fraction() == 0 for b in win.bars))
+        win.pause.emit("clicked")
+        self.wait_for(lambda: win.clock.get_text() >= "00:00:02")
         win.photo.emit("clicked")
         self.wait_for(lambda: win.shot is None)
         self.assertEqual(win.state, "recording")
@@ -327,6 +445,9 @@ class Integration(unittest.TestCase):
         win.close()
         self.assertFalse(win.get_visible())
         self.assertEqual(win.state, "recording")
+        self.click_tray(host, "Pause")
+        self.wait_for(lambda: win.state == "paused")
+        elapsed = win.paused_at - win.begin
         self.click_tray(host, "Stop and save")
         self.wait_for(lambda: win.state == "idle")
         self.assertEqual(self.tray_properties(host)["Title"], "VSAR · Idle")
@@ -334,7 +455,16 @@ class Integration(unittest.TestCase):
         data = json.loads(subprocess.check_output([
             "ffprobe", "-v", "error", "-of", "json", "-show_streams", "-show_format", win.last]))
         self.assertEqual({s["codec_name"] for s in data["streams"]}, {"vp9", "opus"})
-        self.assertGreater(float(data["format"]["duration"]), 0.8)
+        self.assertAlmostEqual(float(data["format"]["duration"]), elapsed, delta=0.45)
+        packets = json.loads(subprocess.check_output([
+            "ffprobe", "-v", "error", "-show_packets", "-show_entries",
+            "packet=codec_type,pts_time", "-of", "json", win.last]))["packets"]
+        ends = []
+        for kind in ("audio", "video"):
+            times = [float(p["pts_time"]) for p in packets if p["codec_type"] == kind]
+            self.assertLess(max(b-a for a, b in zip(times, times[1:])), 0.15)
+            ends.append(times[-1])
+        self.assertAlmostEqual(*ends, delta=0.2)
         self.assertEqual(list(win.folder.glob("*.webm")), [win.last])
         audio = next(s for s in data["streams"] if s["codec_type"] == "audio")
         self.assertEqual(audio["channels"], 2)
@@ -400,6 +530,16 @@ class Integration(unittest.TestCase):
             self.assertIsNotNone(button)
             button.emit("clicked")
             self.assertEqual(menu.selected, key)
+        win._save_preferences()
+        win.format.set_selected(0)
+        win.fps.set_selected(2)
+        win.folder = Path.home()
+        win.mic.selected = win.output.selected = None
+        win._restore_preferences()
+        self.assertEqual(win.folder, Path.home() / "Clips")
+        self.assertEqual(win.frame_rate, 30)
+        self.assertEqual(win.format.get_selected(), 2)
+        self.assertEqual((win.output.selected, win.mic.selected), ("second_sink", "second_mic"))
         win.action.emit("clicked")
         self.wait_for(lambda: win.picker is not None)
         self.assertEqual(stub.source_type, 1)
@@ -412,6 +552,13 @@ class Integration(unittest.TestCase):
         picker.accept.emit("clicked")
         self.wait_for(lambda: win.state == "recording")
         self.assertEqual(win.devices, ["second_sink.monitor", "second_mic"])
+        for _ in range(2):
+            win.pause.emit("clicked")
+            until = time.monotonic() + 0.4
+            self.wait_for(lambda: time.monotonic() >= until)
+            win.pause.emit("clicked")
+            until = time.monotonic() + 0.2
+            self.wait_for(lambda: time.monotonic() >= until)
         self.wait_for(lambda: win.clock.get_text() == "00:00:01")
         win.action.emit("clicked")
         self.wait_for(lambda: win.state == "idle")
@@ -422,6 +569,8 @@ class Integration(unittest.TestCase):
         self.assertEqual((video["width"], video["height"]), (320, 180))
         self.assertEqual({s["codec_name"] for s in data["streams"]}, {"h264", "aac"})
         self.assertEqual(video["pix_fmt"], "yuv420p")
+        self.assertAlmostEqual(float(video["duration"]), float(next(
+            s["duration"] for s in data["streams"] if s["codec_type"] == "audio")), delta=0.25)
         win.format.set_selected(3)
         win.video.set_selected(0)
         win.action.emit("clicked")
@@ -445,7 +594,7 @@ class Integration(unittest.TestCase):
             data = json.loads(subprocess.check_output([
                 "ffprobe", "-v", "error", "-of", "json", "-show_streams", win.last]))
             self.assertEqual(len(data["streams"]), 1)
-            codec = "h264" if profile.encoder == "libx264" else "vp9"
+            codec = "h264" if profile.ffmpeg else "vp9"
             self.assertEqual(data["streams"][0]["codec_name"], codec)
         win.system.set_active(True)
         for path in win.folder.iterdir():
@@ -488,6 +637,7 @@ class Integration(unittest.TestCase):
                 "! capsfilter", "! jpegenc ! capsfilter")):
             self.check_camera(win)
         win.format.set_selected(0)
+        self.check_studio(win, host)
         self.click_tray(host, "Start recording")
         self.wait_for(lambda: win.state == "recording")
         self.wait_for(lambda: win.clock.get_text() == "00:00:01")

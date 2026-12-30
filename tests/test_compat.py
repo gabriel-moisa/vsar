@@ -5,10 +5,48 @@ import tempfile
 import unittest
 from unittest.mock import Mock, patch
 
-from vsar import compat, media
+from vsar import compat, media, mp4, packages, preferences
 
 
 class Compatibility(unittest.TestCase):
+    def test_preferences(self):
+        with tempfile.TemporaryDirectory() as root:
+            path = Path(root) / "settings" / "preferences.json"
+            with patch.object(preferences, "location", return_value=path):
+                self.assertEqual(preferences.read(), {})
+                data = {"video": "Window", "folder": "/tmp/Capturi noi", "fps": 60}
+                preferences.write(data)
+                self.assertEqual(preferences.read(), data)
+                self.assertEqual(path.stat().st_mode & 0o777, 0o600)
+                for bad in ("{}", "[]", "{", '{"fps": true, "mic": []}', "null"):
+                    path.write_text(bad)
+                    self.assertEqual(preferences.read(), {})
+                with patch("vsar.preferences.os.replace", side_effect=OSError):
+                    with self.assertRaises(OSError):
+                        preferences.write(data)
+                self.assertEqual(list(path.parent.iterdir()), [path])
+
+    def test_probe_hardware(self):
+        # A listed encoder is insufficient. A second GPU may work when the first fails.
+        with patch.object(mp4, "_encoders", return_value={"h264_vaapi", "aac"}), \
+                patch("vsar.mp4.subprocess.run", side_effect=[OSError(), Mock()]) as run:
+            self.assertEqual(mp4._probe("test-ffmpeg", "h264_vaapi", ("gpu0", "gpu1")),
+                             ("-vaapi_device", "gpu1"))
+            self.assertEqual(run.call_count, 2)
+            self.assertIsNone(mp4._probe("test-ffmpeg", "h264_nvenc", ()))
+        mp4._probe.cache_clear()
+
+    def test_package_hints(self):
+        for distro, arch in (({"ID": "cachyos"}, True), ({"ID_LIKE": "arch linux"}, True),
+                             ({"ID": "ubuntu", "ID_LIKE": "debian"}, False)):
+            with patch("platform.freedesktop_os_release", return_value=distro):
+                self.assertEqual(packages.is_arch(), arch)
+            with patch.object(packages, "ARCH", arch), patch.dict(os.environ, PATH=""):
+                self.assertIn("libpulse" if arch else "pulseaudio-utils", compat.audio_issue())
+                self.assertIn("pipewire " if arch else "pipewire-bin ", compat.pipewire_status()[1])
+        with patch.dict(os.environ, XDG_CURRENT_DESKTOP="KDE"):
+            self.assertIn("xdg-desktop-portal-kde", packages.portal_hint())
+
     def test_missing_python_modules(self):
         with patch("vsar.compat.dependencies", return_value=["python3-gi"]):
             self.assertEqual(compat.report()[-1], ("stop", "Required dependencies", "python3-gi"))
@@ -19,7 +57,7 @@ class Compatibility(unittest.TestCase):
         self.assertEqual(compat.video_modes({"AvailableSourceTypes": 2}), ["Window"])
         self.assertEqual(compat.video_modes({"AvailableSourceTypes": 4}), [])
         with patch.dict(os.environ, PATH=""):
-            self.assertIn("pulseaudio-utils", compat.audio_issue())
+            self.assertIn("pactl", compat.audio_issue())
             profiles = media.available_profiles()
             self.assertNotIn("libx264", [p.encoder for p in profiles])
             self.assertTrue(any(p.extension == "webm" for p in profiles))

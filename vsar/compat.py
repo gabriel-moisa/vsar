@@ -1,4 +1,5 @@
 """Non-capturing checks. This module must work even without PyGObject."""
+from .i18n import tr
 import importlib
 import json
 import os
@@ -8,23 +9,25 @@ import shutil
 import subprocess
 import sys
 
+from .packages import package as pkg, portal_hint
+
 
 def dependencies():
     try:
         import gi
     except ImportError:
-        return ["python3-gi"]
+        return [pkg("python3-gi", "python-gobject")]
     missing = []
     for name, version, package in (
-        ("Gtk", "4.0", "gir1.2-gtk-4.0"),
-        ("GdkPixbuf", "2.0", "gir1.2-gdkpixbuf-2.0"),
-        ("Gst", "1.0", "gir1.2-gstreamer-1.0"),
+        ("Gtk", "4.0", pkg("gir1.2-gtk-4.0", "gtk4")),
+        ("GdkPixbuf", "2.0", pkg("gir1.2-gdkpixbuf-2.0", "gdk-pixbuf2")),
+        ("Gst", "1.0", pkg("gir1.2-gstreamer-1.0", "gstreamer")),
     ):
         try:
             gi.require_version(name, version)
             module = importlib.import_module("gi.repository." + name)
             if name == "Gtk" and module.get_minor_version() < 6:
-                missing.append("GTK 4.6+ (Ubuntu 22.04 or later)")
+                missing.append("GTK 4.6+")
         except (ValueError, ImportError, OSError):
             missing.append(package)
     return missing
@@ -72,7 +75,7 @@ def storage_info(folder, reserve):
         if not existing.is_dir() or not os.access(existing, os.W_OK | os.X_OK):
             return False, f"{folder} · choose a writable folder."
         free = shutil.disk_usage(existing).free
-        text = f"{folder} · {free / 2**30:.2f} GiB free"
+        text = f"{folder} · {free / 2**30:.2f} " + tr("GiB free")
         if free < reserve:
             return False, text + " · at least 512 MiB required."
         return True, text
@@ -94,7 +97,7 @@ def video_modes(cast):
 
 def pipewire_status():
     if not shutil.which("pw-cli"):
-        return "warn", "Optional check unavailable. Install pipewire-bin for pw-cli."
+        return "warn", f"Optional check unavailable. Install {pkg('pipewire-bin', 'pipewire')} for pw-cli."
     try:
         result = subprocess.run(["pw-cli", "info", "0"], timeout=3, capture_output=True,
                                 check=True, text=True, errors="replace")
@@ -133,7 +136,7 @@ def report(folder=None, display_name=None):
     cast, screenshot = portal.capabilities()
     types = cast.get("AvailableSourceTypes", 0)
     add(bool(types & 3), "Video portal", f"ScreenCast v{cast.get('version', '?')}" if types & 3
-        else "Check xdg-desktop-portal and your desktop backend (GNOME, KDE, etc.).", True)
+        else portal_hint(), True)
     add(bool(types & 1), "Screen", "Available" if types & 1 else "Not advertised by the portal")
     add(bool(types & 2), "Window", "Available" if types & 2 else "Not advertised by the portal")
     add(bool(screenshot), "PNG", f"Screenshot v{screenshot.get('version', '?')}" if screenshot
@@ -141,7 +144,7 @@ def report(folder=None, display_name=None):
 
     missing = media.missing_elements("pipewiresrc")
     add(not missing, "PipeWire video", "GStreamer plugin installed" if not missing else
-        "Missing gstreamer1.0-pipewire.", True)
+        f"Missing {pkg('gstreamer1.0-pipewire', 'gst-plugin-pipewire')}.", True)
     state, server = pipewire_status()
     rows.append((state, "PipeWire server", server))
     camera_issue = webcam.issue() or region_issue()
@@ -169,7 +172,7 @@ def report(folder=None, display_name=None):
                 devices = audio.available(kind)
                 default = audio.pactl("get-default-" + kind)
                 name = devices.get(default, ("unavailable",))[0]
-                add(default in devices, title, f"{len(devices)} devices · default {name}")
+                add(default in devices, title, tr("{n} devices · default {name}").format(n=len(devices), name=name))
             except RuntimeError as exc:
                 add(False, title, str(exc))
     audio_formats = media.available_audio_profiles()
@@ -188,21 +191,21 @@ def report(folder=None, display_name=None):
 def region_issue():
     from .media import missing_elements
     if not cairo_available():
-        return "Missing python3-gi-cairo."
+        return f"Missing {pkg('python3-gi-cairo', 'python-cairo')}."
     if missing_elements("gdkpixbufsink", "videocrop"):
-        return "Check gstreamer1.0-plugins-good."
+        return f"Check {pkg('gstreamer1.0-plugins-good', 'gst-plugins-good')}."
     return None
 
 
 def audio_issue():
     from .media import missing_elements
     if not shutil.which("pactl"):
-        return "Missing pactl from pulseaudio-utils."
+        return f"Missing pactl from {pkg('pulseaudio-utils', 'libpulse')}."
     if missing_elements("pulsesrc", "audiomixer", "audioconvert", "audioresample"):
-        return "Check gstreamer1.0-plugins-base and gstreamer1.0-plugins-good."
+        return f"Check {pkg('gstreamer1.0-plugins-base', 'gst-plugins-base')} and {pkg('gstreamer1.0-plugins-good', 'gst-plugins-good')}."
     return None
 
 
 def format_report(rows):
     symbols = {"ok": "✓", "warn": "!", "stop": "✗", "info": "·"}
-    return "\n".join(f"{symbols[state]}  {name} — {detail}" for state, name, detail in rows)
+    return "\n".join(f"{symbols[state]}  {tr(name)} — {tr(detail)}" for state, name, detail in rows)

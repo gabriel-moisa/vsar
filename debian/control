@@ -34,6 +34,7 @@ Depends:
  pulseaudio-utils,
  xdg-desktop-portal
 Recommends:
+ pkexec,
  v4l-utils,
  ffmpeg,
  pipewire-bin,

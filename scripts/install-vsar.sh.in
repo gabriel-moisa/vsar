@@ -1,0 +1,97 @@
+#!/bin/sh
+# Released as install-vsar.sh. All filenames and hashes are pinned at build time.
+set -eu
+version='@VERSION@'
+base="https://github.com/gabriel-moisa/vsar/releases/download/v$version"
+action=install
+local_files=no
+kind=
+fail() { printf '%s\n' "$*" >&2; exit 1; }
+for arg do
+    case "$arg" in
+        --local) local_files=yes ;;
+        --flatpak) kind=flatpak ;;
+        --download-only) action=download ;;
+        --verify-only) action=verify ;;
+        --help|-h)
+            echo "VSAR $version installer [--local] [--flatpak] [--download-only | --verify-only]"
+            exit 0 ;;
+        *) fail "Unknown option: $arg" ;;
+    esac
+done
+if [ -z "$kind" ]; then
+    [ -r /etc/os-release ] || fail 'Missing /etc/os-release. Try --flatpak.'
+    # shellcheck disable=SC1091
+    . /etc/os-release
+    for os in "${ID:-}" ${ID_LIKE:-}; do
+        case "$os" in
+            ubuntu|debian) kind=deb; break ;;
+            cachyos|arch) kind=arch; break ;;
+            fedora) kind=fedora; break ;;
+            opensuse*|suse) kind=opensuse; break ;;
+        esac
+    done
+fi
+case "$kind" in
+    deb)      file='@DEB@';      digest='@DEB_SHA@';      manager=apt-get ;;
+    arch)     file='@ARCH@';     digest='@ARCH_SHA@';     manager=pacman ;;
+    fedora)   file='@FEDORA@';   digest='@FEDORA_SHA@';   manager=dnf ;;
+    opensuse) file='@OPENSUSE@'; digest='@OPENSUSE_SHA@'; manager=zypper ;;
+    flatpak)
+        [ "$(uname -m)" = x86_64 ] || fail 'This Flatpak needs x86_64.'
+        file='@FLATPAK@'; digest='@FLATPAK_SHA@'; manager=flatpak ;;
+    *) fail 'Unsupported native package. Try --flatpak.' ;;
+esac
+if [ "$action" = install ]; then
+    command -v "$manager" >/dev/null || fail "Install $manager first."
+fi
+command -v sha256sum >/dev/null || fail 'Install coreutils first.'
+work=$(mktemp -d)
+trap 'rm -r -- "$work"' EXIT
+trap 'exit 1' HUP INT TERM
+printf 'VSAR %s · %s\n' "$version" "$file"
+if [ "$local_files" = yes ]; then
+    cp "$(dirname "$0")/$file" "$work/$file"
+elif command -v curl >/dev/null; then
+    curl -q --proto '=https' --proto-redir '=https' -fLsS --retry 2 --max-time 120 \
+        --output "$work/$file" "$base/$file"
+elif command -v wget >/dev/null; then
+    wget --https-only --timeout=30 --tries=3 -O "$work/$file" "$base/$file"
+else
+    fail 'Install curl or wget first.'
+fi
+(cd "$work"; printf '%s  %s\n' "$digest" "$file" | sha256sum -c -) ||
+    fail 'SHA-256 mismatch. Installation stopped.'
+case "$action" in
+    verify) exit 0 ;;
+    download)
+        (set -C; cat "$work/$file" >"./$file") || fail "Cannot save ./$file. Check for an existing file."
+        echo "Saved $PWD/$file"
+        exit 0 ;;
+esac
+admin() {
+    if [ "$(id -u)" -eq 0 ]; then
+        "$@"
+    elif command -v sudo >/dev/null; then
+        sudo "$@"
+    elif command -v doas >/dev/null; then
+        doas "$@"
+    else
+        fail 'Install sudo or doas, or use --download-only.'
+    fi
+}
+case "$kind" in
+    deb)
+        set -- /var/lib/apt/lists/*_Packages*
+        if [ ! -f "$1" ]; then admin apt-get update; fi
+        admin apt-get install "$work/$file" ;;
+    arch) admin pacman -U "$work/$file" ;;
+    fedora) admin dnf install "$work/$file" ;;
+    opensuse) admin zypper install "$work/$file" ;;
+    flatpak)
+        flatpak install --user --reinstall "$work/$file"
+        echo 'Open VSAR from the applications menu or run flatpak run io.github.gabriel_moisa.vsar'
+        exit 0 ;;
+esac
+/usr/bin/vsar --version
+echo 'Launch VSAR from the applications menu or run vsar. Use vsar --check for diagnostics.'

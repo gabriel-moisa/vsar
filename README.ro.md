@@ -8,27 +8,72 @@ Capturi de ecran și înregistrări video pentru Linux. Prima versiune vizează 
 
 ## Instalare și pornire
 
+Începând cu versiunea 0.4.0, caută fișierul `install-vsar.sh` în [ultima versiune publicată](https://github.com/gabriel-moisa/vsar/releases/latest). Pe Ubuntu, Debian, CachyOS, Arch Linux, Fedora sau openSUSE deschide un terminal într-un director nou și rulează comanda completă de descărcare și instalare.
+
+```sh
+curl -fLSs https://github.com/gabriel-moisa/vsar/releases/latest/download/install-vsar.sh -o install-vsar.sh && sh install-vsar.sh
+```
+
+Dacă lipsește curl pe Ubuntu, instalează-l întâi cu `sudo apt update && sudo apt install curl`. Poți rula separat prima comandă ca să citești scriptul înainte de instalare. Scriptul detectează distribuția, descarcă pachetul, verifică suma SHA-256 și apelează managerul de pachete. Doar instalarea cere drepturi de administrator.
+
+Folosește `sh install-vsar.sh --download-only` pentru a păstra pachetul, `--verify-only` pentru a verifica descărcarea sau `--flatpak` pentru Flatpak pe x86-64. Pe alt calculator copiază scriptul și pachetul potrivit în același director și rulează `sh install-vsar.sh --local`. Managerul de pachete poate avea nevoie de internet pentru dependențe.
+
+Pornește **VSAR** din meniu sau cu `vsar`. Verifică instalarea cu `vsar --version` și `vsar --check`.
+
+### Instalare din proiect
+
+Versiunea locală 0.4.0 se instalează cu `./install.sh` din proiect. Scriptul folosește pachetul din `dist/` sau îl construiește dacă lipsește. Pornești **VSAR** din meniul de aplicații sau cu `vsar` din orice director. Verifică versiunea instalată cu `vsar --version`. Pachetele locale sunt nesemnate. Versiunea publică poate fi mai veche.
+
+### CachyOS și Arch Linux
+
+Din directorul proiectului actualizat, rulează ca utilizator obișnuit pe un sistem la zi.
+
+```sh
+sudo pacman -S --needed base-devel
+./install.sh
+vsar --check
+vsar
+```
+
+Scriptul instalează pachetul local sau îl construiește cu makepkg. Poți instala pachetul descărcat și cu `sudo pacman -U ./vsar-0.4.0-1-any.pkg.tar.zst`. Pacman cere autorizare pentru instalarea dependențelor și a aplicației. Pentru a construi doar pachetul, rulează `./build-arch.sh`. Pentru dezinstalare folosește `sudo pacman -R vsar`.
+
+Pentru captură ai nevoie de portalul potrivit mediului grafic. Plasma folosește `xdg-desktop-portal-kde`, GNOME folosește `xdg-desktop-portal-gnome`, Hyprland folosește `xdg-desktop-portal-hyprland`, iar Sway folosește `xdg-desktop-portal-wlr`. Portalul decide dacă poți selecta o singură fereastră. Pentru sunet ai nevoie de PulseAudio sau `pipewire-pulse`. Pachetele opționale `ffmpeg` și `v4l-utils` oferă codare H.264 și comenzi pentru cameră.
+
+Am testat instalarea în Arch și [captura în CachyOS cu KDE Plasma pe Wayland](docs/testing.md) într-o mașină virtuală.
+
+### Ubuntu
+
 **Pachet Ubuntu.** Pachetul este distribuit independent de arhiva oficială Ubuntu. Poți descărca arhiva de
 instalare din [Releases](https://github.com/gabriel-moisa/vsar/releases), o poți extrage și apoi poți rula
 `./install.sh` în folderul rezultat. Din proiectul cu pachetul construit, rulează `./install.sh`. Scriptul
 cere autorizare prin sudo și lasă APT să rezolve dependențele. Dacă ai descărcat doar fișierul .deb, deschide
-un terminal în folderul acestuia și rulează comanda de mai jos.
+un terminal în folderul acestuia și rulează comanda de mai jos, adaptând numele fișierului la versiunea descărcată.
 
 ```sh
-sudo apt install ./vsar_0.2.0-1_all.deb
+sudo apt install ./vsar_0.4.0-1_all.deb
 ```
 
 Pornește **VSAR** din meniu sau prin comanda `vsar`. Pentru diagnostic folosește `vsar --check`. Dezinstalarea cu `sudo apt remove vsar` păstrează capturile personale. Pachetul local nu adaugă depozite, nu pornește servicii proprii și nu instalează actualizări automate.
-
-**Rulare din surse.** Poți folosi în continuare `./run.sh` și `./run.sh --check`, fără să instalezi pachetul VSAR. Ambele variante utilizează Python și bibliotecile sistemului. Aplicația rulează cu drepturile utilizatorului.
 
 **Construire.** În directorul sursă cu subfolderul `debian/`, rulează `./build-deb.sh`. Sunt necesare dpkg-dev, debhelper, dh-python, desktop-file-utils și dependențele de test din `debian/control`. Scriptul generează pachetul binar și fișierele sursă Debian în `dist/`. Pentru pașii de publicare vezi [Pregătirea arhivei](docs/ubuntu.md).
 
 Licența aplicației este [MIT](LICENSE). Proiectul a fost realizat prin „vibe coding”, cu OpenAI Codex ca partener de programare.
 
+### Fedora, openSUSE și Flatpak
+
+În Fedora, folosește `sudo dnf install ./dist/rpm/fedora/vsar-0.4.0-1.fedora.noarch.rpm`. În openSUSE, folosește `sudo zypper install ./dist/rpm/opensuse/vsar-0.4.0-1.opensuse.noarch.rpm`. Construiești pachetele cu rpmbuild și `./build-rpm.sh fedora` sau `./build-rpm.sh opensuse`. Testarea pe desktopurile acestor distribuții rămâne de făcut.
+
+Instalează Flatpak cu `flatpak install --user ./dist/flatpak/vsar-0.4.0-x86_64.flatpak`. Pornește aplicația din meniu sau cu `flatpak run io.github.gabriel_moisa.vsar`. Pentru construire folosește runtime-ul GNOME 50 și `./build-flatpak.sh`. Aplicația are acces la directorul video, sunet, accelerare grafică, portaluri și rețea pentru actualizări. Accesul direct la cameră și pictograma din bara de sistem pot lipsi. Pentru V4L2 recomandăm pachetul nativ.
+
+## Actualizări
+
+În **Studio → Setări** alege **Caută actualizări** sau rulează `vsar --check-update`. Poți activa verificarea la pornire o dată pe zi. O săgeată lângă Studio anunță o versiune nouă. VSAR contactează GitHub fără să trimită înregistrări sau setări. Nu pornește un serviciu în fundal.
+
+Oprește înregistrarea, apasă **Instalează actualizarea…** sau rulează `vsar --update` și confirmă. VSAR verifică numele, mărimea și suma SHA-256 a pachetului pentru sistemul tău folosind metadatele versiunii stabile de pe GitHub. Suma de control verifică integritatea descărcării. Pachetele locale nu au o semnătură separată a autorului. Dacă lipsesc metadatele, deschide lista versiunilor și verifică pachetul manual. Managerul de pachete cere autorizare. Varianta Flatpak deschide pachetul în centrul de aplicații. Închide complet VSAR și redeschide-l după actualizare. Pe versiunile anterioare instalează întâi pachetul cu aceste funcții.
+
 ## Compatibilitate Ubuntu
 
-Apasă **Compatibility** în bara de sus sau rulează `./run.sh --check` din sesiunea desktop. Raportul afișează distribuția, arhitectura, versiunile bibliotecilor, procesoarele logice accesibile, memoria disponibilă, spațiul de stocare, portalul, serverele video și audio, dispozitivele implicite și formatele detectate. Verificarea nu începe o captură și nu instalează pachete.
+Apasă **Compatibility** în bara de sus sau rulează `vsar --check` din sesiunea desktop. Raportul afișează distribuția, arhitectura, versiunile bibliotecilor, procesoarele logice accesibile, memoria disponibilă, spațiul de stocare, portalul, serverele video și audio, dispozitivele implicite și formatele detectate. Verificarea nu începe o captură și nu instalează pachete.
 
 - **✓** indică o resursă detectată. Raportul nu măsoară performanța la rezoluția monitorului.
 - **!** indică o funcție opțională indisponibilă sau o verificare neconcludentă.
@@ -49,6 +94,22 @@ Apasă **Compatibility** în bara de sus sau rulează `./run.sh --check` din ses
 Testele pentru VSAR 0.2.0 au rulat pe o gazdă Ubuntu 26.04, cu Python, bibliotecile și FFmpeg din 22.04 și 24.04 în medii izolate. Am folosit Xvfb, un portal și o bară de sistem simulate și servicii PipeWire private ale gazdei. Am verificat inclusiv împărțirea automată, capturile PNG, suprapunerea camerei și înregistrarea doar audio. Mai trebuie verificate dialogurile reale de partajare, mixarea cu dispozitive fizice și driverele fiecărei distribuții.
 
 Pe 22.04, VSAR folosește selectorul de foldere disponibil în GTK 4.6. [Gtk.FileDialog](https://docs.gtk.org/gtk4/class.FileDialog.html) este disponibil din GTK 4.10. Versiunea testată de `mp4mux` din 22.04 nu acceptă VP9 în MP4. Profilul MP4 cu H.264 și AAC funcționează pe toate cele trei configurații testate.
+
+## Studio în versiunea 0.4.0
+
+- **Captură** controlează calitatea video, minimizarea, programarea la ora locală (`AAAA-LL-ZZ HH:MM`) și oprirea după un număr de minute de înregistrare efectivă. Păstrează aplicația deschisă și calculatorul treaz. Portalul poate cere alegerea ecranului la pornire. Timpul rămas pe disc se estimează din dimensiunea fișierului, cu o rezervă de 512 MiB.
+- **Reluare instantanee** păstrează ultimele 30, 60 sau 120 de secunde în locul întregii înregistrări. Alege WebM și fișier unic. **Ctrl+B** salvează ultimele segmente complete. Oprirea salvează și ultima secvență. Durata depinde de cadrele-cheie, de obicei la aproximativ două secunde. Sunt necesare FFmpeg și ffprobe.
+- **Sunet** reglează fiecare sursă între 0 și 200% și permite dezactivarea ei în timpul înregistrării. **Ctrl+M** comută microfonul activ. Cu piste separate, sunetul sistemului este pe prima pistă și microfonul pe a doua. Unele playere redau câte o pistă.
+- **Efecte** adaugă un logo PNG, desen, evidențierea indicatorului și a clicurilor din panoul de prezentare. Ține panoul în afara zonei capturate. VSAR nu urmărește global mișcările mouse-ului.
+- **Setări** permite alegerea temei și a limbii. Schimbarea limbii se aplică la repornire. **Ctrl+R** pornește sau oprește înregistrarea. [Scurtăturile globale](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.GlobalShortcuts.html) sunt opționale. Mediul grafic poate modifica sau refuza combinațiile propuse Ctrl+Shift+R, P, M și B.
+- **Istoric** afișează fișierele VSAR din folderul ales și sesiunile împărțite. Poți deschide capturile cu aplicația implicită. FFmpeg generează miniaturi și încearcă recuperarea într-o copie separată. Fișierul original .part rămâne intact. Recuperarea poate eșua dacă lipsesc date esențiale.
+
+## Comenzi de înregistrare
+
+- **Pauză și reluare** din fereastră cu **Ctrl+P** sau din meniul pictogramei. Cronometrul și fișierul omit pauza. Camera, microfonul și sesiunea de partajare rămân conectate. Poți apăsa **Stop and save** și în pauză.
+- **Indicatoare de nivel** pentru fiecare sursă audio activă, înainte de mixare. Scala este între −60 și 0 dBFS. Roșu înseamnă că semnalul a ajuns la cel puțin −1 dBFS.
+- **Codare H.264 pe placa video** din meniul **Format**. VSAR afișează VA-API, Intel QSV sau NVENC dacă FFmpeg reușește să codeze trei cadre generate. Dacă rezoluția aleasă nu funcționează, încearcă **MP4 · H.264 + AAC** pentru codare pe procesor.
+- **Preferințe** pentru sursă, cadre pe secundă, format audio și video, numărătoare inversă, împărțire, folder și dispozitive. VSAR le salvează la pornirea înregistrării și la închiderea ferestrei în `~/.config/vsar/preferences.json` sau în directorul indicat de `XDG_CONFIG_HOME`. La fiecare lansare, microfonul și suprapunerea camerei sunt oprite. Dacă folderul lipsește, aplicația revine la destinația implicită. Dacă un dispozitiv audio ales lipsește, selectează altul.
 
 ## Alegerea surselor
 
@@ -112,6 +173,7 @@ Poți face o captură și în timpul filmării. Înregistrarea continuă, iar di
 | WebM economic, implicit | VP9, țintă 1,6 Mbit/s | Opus 96 kbit/s | Fișiere compacte |
 | WebM VP8 | VP8, rată adaptată la rezoluție și fps | Opus 128 kbit/s | Alternativă când VP9 solicită prea mult procesorul |
 | MP4 H.264 + AAC | H.264, 8 biți, YUV 4:2:0 | AAC 128 kbit/s | Pentru distribuire. Necesită FFmpeg cu libx264 și AAC |
+| MP4 H.264 cu VA-API, Intel QSV sau NVENC | H.264, țintă 4 Mbit/s | AAC 128 kbit/s | Codare pe placa video, dacă este disponibilă |
 | MP4 VP9 | VP9, țintă 3,2 Mbit/s | Opus 128 kbit/s | Necesită player cu suport VP9 și Opus în MP4 |
 | MKV VP8 | VP8, rată adaptată la rezoluție și fps | Opus 128 kbit/s | Container Matroska |
 
@@ -119,13 +181,13 @@ Profilul H.264 transferă fluxul către FFmpeg prin memorie. Fluxul brut nu se s
 
 La rata țintă, profilul economic cu sunet folosește aproximativ 13 MB/minut. Dimensiunea reală variază cu imaginea și mișcarea. Aplicația afișează dimensiunea curentă în timpul înregistrării. Dacă sistemul nu ține pasul, încearcă 15 fps sau o zonă mai mică.
 
-Implicit fișierele ajung în subfolderul `VSAR` din directorul video al utilizatorului, de obicei `~/Videos/VSAR`. Alegerea altui folder se aplică sesiunii curente. Aplicația verifică spațiul înainte de a porni și la fiecare jumătate de secundă în timpul înregistrării. Sub 512 MiB încearcă să oprească și să finalizeze fișierul. O întrerupere bruscă poate lăsa un fișier incomplet cu extensia `.part`.
+Implicit fișierele ajung în subfolderul `VSAR` din directorul video al utilizatorului, de obicei `~/Videos/VSAR`. VSAR ține minte folderul ales cât timp acesta există. Aplicația verifică spațiul înainte de a porni și la fiecare jumătate de secundă în timpul înregistrării. Sub 512 MiB încearcă să oprească și să finalizeze fișierul. O întrerupere bruscă poate lăsa un fișier incomplet cu extensia `.part`.
 
 ## Dependențe
 
 VSAR necesită GTK 4.6 sau mai recent. Pentru video sunt necesare PipeWire și [portalul ScreenCast](https://flatpak.github.io/xdg-desktop-portal/docs/doc-org.freedesktop.portal.ScreenCast.html) funcțional în sesiunea desktop. Sunetul poate proveni din PulseAudio sau din serviciul de compatibilitate PipeWire. Păstrează serviciul audio furnizat de distribuție.
 
-Pe Ubuntu cu GNOME, verifică mai întâi `./run.sh --check`. Lista următoare include și componente opționale. Pentru alte desktopuri, folosește implementarea portalului potrivită desktopului.
+Pe Ubuntu cu GNOME, verifică mai întâi `vsar --check`. Lista următoare include și componente opționale. Pentru alte desktopuri, folosește implementarea portalului potrivită desktopului.
 
 ```sh
 sudo apt install python3-gi python3-gi-cairo gir1.2-dbusmenu-glib-0.4 gir1.2-gtk-4.0 gir1.2-gdkpixbuf-2.0 \

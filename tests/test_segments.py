@@ -5,6 +5,7 @@ from math import ceil
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 import unittest
 from unittest.mock import patch
 
@@ -52,6 +53,72 @@ def decode_numbers(path):
 
 
 class Segments(unittest.TestCase):
+    def test_pause_content(self):
+        # Only the paused interval contains white frames and a test signal.
+        # Decode the result to detect leaks, including queued buffers on resume.
+        parse = Gst.parse_launch
+        results, levels = [], []
+
+        def synthetic(text):
+            text = text.replace("pipewiresrc name=screen do-timestamp=true",
+                                "videotestsrc name=screen is-live=true pattern=black "
+                                "! video/x-raw,width=160,height=96,framerate=30/1")
+            return parse(text.replace("pulsesrc name=audio0 client-name=VSAR provide-clock=false",
+                                      "audiotestsrc name=audio0 is-live=true volume=0"))
+
+        def poll(seconds, condition=lambda: False):
+            loop = GLib.MainLoop()
+            end = time.monotonic() + seconds
+
+            def check():
+                if condition() or time.monotonic() >= end:
+                    loop.quit()
+                    return False
+                return True
+
+            GLib.timeout_add(10, check)
+            loop.run()
+
+        with tempfile.TemporaryDirectory() as root:
+            with patch.object(Gst, "parse_launch", synthetic), patch.object(media, "configure_screen"), \
+                    patch.object(media, "configure_audio"):
+                rec = media.Recording(Path(root), 30, ["dummy"], None, lambda: None,
+                                      lambda *args: results.append(args),
+                                      on_level=lambda index, db: levels.append(db))
+            video = rec.pipeline.get_by_name("screen")
+            audio = rec.pipeline.get_by_name("audio0")
+            try:
+                rec.start()
+                poll(4, lambda: rec.playing or results)
+                self.assertTrue(rec.playing, results)
+                poll(0.35)
+                self.assertTrue(rec.set_paused(True))
+                video.set_property("pattern", "white")
+                audio.set_property("volume", 0.8)
+                poll(0.4)
+                video.set_property("pattern", "black")
+                audio.set_property("volume", 0)
+                poll(0.15)
+                self.assertTrue(rec.set_paused(False))
+                poll(0.35)
+                rec.stop()
+                poll(4, lambda: results)
+            finally:
+                rec.finish("test interrupted")
+            path, error = results[0]
+            self.assertIsNone(error)
+            self.assertTrue(levels)
+            self.assertLess(max(levels), -60)
+            decode = ["ffmpeg", "-v", "error", "-i", path]
+            frames = subprocess.check_output(decode + ["-an", "-vf", "scale=1:1",
+                                                        "-pix_fmt", "gray", "-f", "rawvideo", "-"])
+            samples = subprocess.check_output(decode + ["-vn", "-ac", "1", "-f", "u8", "-"])
+            self.assertGreater(len(frames), 12)
+            self.assertLess(len(frames), 34)
+            self.assertLess(max(frames), 32)
+            self.assertGreater(len(samples), 20000)
+            self.assertLess(max(abs(n-128) for n in samples), 4)
+
     def test_interrupted(self):
         with tempfile.TemporaryDirectory() as root:
             out = Output(Path(root), "webm", 60)
@@ -81,7 +148,7 @@ class Segments(unittest.TestCase):
 
     def test_ten_minutes(self):
         for profile in media.available_profiles():
-            if profile not in (media.PROFILES[0], media.PROFILES[2]):
+            if profile != media.PROFILES[0] and not profile.ffmpeg:
                 continue
             with self.subTest(profile=profile.title), tempfile.TemporaryDirectory() as root:
                 self.capture(Path(root), profile, seconds=605, split=300, fps=15)
@@ -201,4 +268,4 @@ class Segments(unittest.TestCase):
         if profile.extension in ("webm", "mkv"):
             self.assertEqual(samples, audio_samples)
         self.assertEqual(packets, ceil(audio_samples / 1024) + 1
-                         if profile.encoder == "libx264" else audio_frames + 1)
+                         if profile.ffmpeg else audio_frames + 1)

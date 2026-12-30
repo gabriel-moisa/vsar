@@ -1,4 +1,5 @@
 """Camera device and live picture-in-picture placement controls."""
+from .i18n import tr
 import gi
 gi.require_version("Gtk", "4.0")
 gi.require_version("Gdk", "4.0")
@@ -9,7 +10,7 @@ from . import webcam
 
 class CameraPanel(Gtk.Window):
     def __init__(self, parent):
-        super().__init__(title="Webcam · VSAR", transient_for=parent, hide_on_close=True,
+        super().__init__(title=tr("Webcam · VSAR"), transient_for=parent, hide_on_close=True,
                          destroy_with_parent=True, default_width=400)
         self.parent_window = parent
         self.layout = webcam.Layout()
@@ -26,19 +27,19 @@ class CameraPanel(Gtk.Window):
         self.selector = Gtk.DropDown(hexpand=True)
         self.selector.connect("notify::selected", self._changed)
         row.append(self.selector)
-        self.reload = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text="Refresh cameras")
+        self.reload = Gtk.Button(icon_name="view-refresh-symbolic", tooltip_text=tr("Refresh cameras"))
         self.reload.connect("clicked", self.refresh)
         row.append(self.reload)
         box.append(row)
         options = Gtk.Box(spacing=8)
-        options.append(Gtk.Label(label="Camera input", hexpand=True, xalign=0))
-        self.quality = Gtk.DropDown.new_from_strings(["Auto"])
+        options.append(Gtk.Label(label=tr("Camera input"), hexpand=True, xalign=0))
+        self.quality = Gtk.DropDown.new_from_strings([tr("Auto")])
         self.quality.connect("notify::selected", self._quality_changed)
         options.append(self.quality)
         box.append(options)
-        self.fixed = Gtk.CheckButton(label="Fixed frame rate", visible=False,
-            tooltip_text="Temporarily stop auto-exposure from reducing the frame rate. "
-                         "The image may be darker in low light.")
+        self.fixed = Gtk.CheckButton(label=tr("Fixed frame rate"), visible=False,
+            tooltip_text=tr("Temporarily stop auto-exposure from reducing the frame rate. "
+                         "The image may be darker in low light."))
         box.append(self.fixed)
         self.mode_info = Gtk.Label(wrap=True, xalign=0, max_width_chars=44)
         box.append(self.mode_info)
@@ -53,7 +54,7 @@ class CameraPanel(Gtk.Window):
         self.hint = Gtk.Label(wrap=True, xalign=0, max_width_chars=44)
         box.append(self.hint)
         self.controls = Gtk.Box(spacing=10)
-        self.controls.append(Gtk.Label(label="Size"))
+        self.controls.append(Gtk.Label(label=tr("Size")))
         scale = Gtk.Scale.new_with_range(Gtk.Orientation.HORIZONTAL, 12, 55, 1)
         scale.set_value(25)
         scale.set_hexpand(True)
@@ -70,7 +71,7 @@ class CameraPanel(Gtk.Window):
         previous = self.selected
         self.inspected = None
         self.devices = webcam.devices()
-        self.selector.set_model(Gtk.StringList.new(list(self.devices.values()) or ["No camera detected"]))
+        self.selector.set_model(Gtk.StringList.new(list(self.devices.values()) or [tr("No camera detected")]))
         if previous in self.devices:
             self.selector.set_selected(list(self.devices).index(previous))
         self._changed()
@@ -82,7 +83,7 @@ class CameraPanel(Gtk.Window):
 
     def _changed(self, *_):
         win = self.parent_window
-        name = self.devices.get(self.selected, "No camera")
+        name = self.devices.get(self.selected, tr("No camera"))
         win.cam_label.set_text(name)
         win.cam_button.set_tooltip_text(name + " · Camera settings")
 
@@ -109,7 +110,7 @@ class CameraPanel(Gtk.Window):
         modes = self.modes.get(fps, {})
         sizes = sorted(modes, key=lambda pair: pair[0]*pair[1], reverse=True)
         self.resolutions = [None] + [(w, h, modes[w, h]) for w, h in sizes]
-        self.quality.set_model(Gtk.StringList.new(["Auto"] + [f"{w} × {h}" for w, h in sizes]))
+        self.quality.set_model(Gtk.StringList.new([tr("Auto")] + [f"{w} × {h}" for w, h in sizes]))
         selected = previous[:2] if previous else None
         self.quality.set_selected(1 + sizes.index(selected) if selected in sizes else 0)
         self._quality_changed()
@@ -117,15 +118,15 @@ class CameraPanel(Gtk.Window):
 
     def _quality_changed(self, *_):
         if self.resolution and self.resolution[0] > 2560:
-            text = "4K needs more CPU and disk space. Try H.264 and check the camera rate."
+            text = tr("4K needs more CPU and disk space. Try H.264 and check the camera rate.")
         elif self.resolution:
-            text = "Camera input only. The overlay keeps the size of the selected desktop source."
+            text = tr("Camera input only. The overlay keeps the size of the selected desktop source.")
         elif len(self.resolutions) > 1:
-            text = "Auto prefers 1280 × 720. Available sizes depend on the selected frame rate."
+            text = tr("Auto prefers 1280 × 720. Available sizes depend on the selected frame rate.")
         elif not self.selected:
-            text = "Connect a camera and click Refresh."
+            text = tr("Connect a camera and click Refresh.")
         else:
-            text = "No exact sizes detected. Auto will negotiate a compatible mode."
+            text = tr("No exact sizes detected. Auto will negotiate a compatible mode.")
         self.mode_info.set_text(text)
 
     def _show(self, *_):
@@ -153,11 +154,11 @@ class CameraPanel(Gtk.Window):
         self.controls.set_visible(not self.solo)
         self.canvas.set_cursor_from_name("default" if self.solo else "move")
         if win.state == "recording":
-            hint = "Live camera" if self.solo else "Drag the camera to move it in your recording."
+            hint = tr("Live camera") if self.solo else tr("Drag the camera to move it in your recording.")
         elif self.solo:
-            hint = "The camera starts after the countdown. No desktop video is recorded."
+            hint = tr("The camera starts after the countdown. No desktop video is recorded.")
         else:
-            hint = "Drag the tile to position it. Turn on the Webcam switch to include it in your recording."
+            hint = tr("Drag the tile to position it. Turn on the Webcam switch to include it in your recording.")
         self.hint.set_text(hint)
         self.canvas.queue_draw()
 

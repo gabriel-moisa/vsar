@@ -21,6 +21,12 @@
   <provides><binary>vsar</binary></provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.4.0" date="2026-12-31" type="development">
+      <description><p>Studio controls, replay, scheduled capture, annotations and recovery.</p></description>
+    </release>
+    <release version="0.3.0" date="2026-12-31" type="development">
+      <description><p>Pause and resume, check audio levels, remember settings and use supported H.264 hardware encoders.</p></description>
+    </release>
     <release version="0.2.0" date="2026-12-24">
       <description><p>Choose webcam resolution, monitor camera frame rate and record audio alone.</p></description>
     </release>
