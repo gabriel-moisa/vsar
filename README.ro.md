@@ -24,7 +24,7 @@ Pornește **VSAR** din meniu sau cu `vsar`. Verifică instalarea cu `vsar --vers
 
 ### Instalare din proiect
 
-Versiunea locală 0.4.1 se instalează cu `./install.sh` din proiect. Scriptul folosește pachetul din `dist/` sau îl construiește dacă lipsește. Pornești **VSAR** din meniul de aplicații sau cu `vsar` din orice director. Verifică versiunea instalată cu `vsar --version`. Pachetele locale sunt nesemnate. Versiunea publică poate fi mai veche.
+Versiunea locală 0.4.2 se instalează cu `./install.sh` din proiect. Scriptul folosește pachetul din `dist/` sau îl construiește dacă lipsește. Pornești **VSAR** din meniul de aplicații sau cu `vsar` din orice director. Verifică versiunea instalată cu `vsar --version`. Pachetele locale sunt nesemnate. Versiunea publică poate fi mai veche.
 
 ### CachyOS și Arch Linux
 
@@ -37,7 +37,7 @@ vsar --check
 vsar
 ```
 
-Scriptul instalează pachetul local sau îl construiește cu makepkg. Poți instala pachetul descărcat și cu `sudo pacman -U ./vsar-0.4.1-1-any.pkg.tar.zst`. Pacman cere autorizare pentru instalarea dependențelor și a aplicației. Pentru a construi doar pachetul, rulează `./build-arch.sh`. Pentru dezinstalare folosește `sudo pacman -R vsar`.
+Scriptul instalează pachetul local sau îl construiește cu makepkg. Poți instala pachetul descărcat și cu `sudo pacman -U ./vsar-0.4.2-1-any.pkg.tar.zst`. Pacman cere autorizare pentru instalarea dependențelor și a aplicației. Pentru a construi doar pachetul, rulează `./build-arch.sh`. Pentru dezinstalare folosește `sudo pacman -R vsar`.
 
 Pentru captură ai nevoie de portalul potrivit mediului grafic. Plasma folosește `xdg-desktop-portal-kde`, GNOME folosește `xdg-desktop-portal-gnome`, Hyprland folosește `xdg-desktop-portal-hyprland`, iar Sway folosește `xdg-desktop-portal-wlr`. Portalul decide dacă poți selecta o singură fereastră. Pentru sunet ai nevoie de PulseAudio sau `pipewire-pulse`. Pachetele opționale `ffmpeg` și `v4l-utils` oferă codare H.264 și comenzi pentru cameră.
 
@@ -52,7 +52,7 @@ cere autorizare prin sudo și lasă APT să rezolve dependențele. Dacă ai desc
 un terminal în folderul acestuia și rulează comanda de mai jos, adaptând numele fișierului la versiunea descărcată.
 
 ```sh
-sudo apt install ./vsar_0.4.1-1_all.deb
+sudo apt install ./vsar_0.4.2-1_all.deb
 ```
 
 Pornește **VSAR** din meniu sau prin comanda `vsar`. Pentru diagnostic folosește `vsar --check`. Dezinstalarea cu `sudo apt remove vsar` păstrează capturile personale. Pachetul local nu adaugă depozite, nu pornește servicii proprii și nu instalează actualizări automate.
@@ -63,9 +63,9 @@ Licența aplicației este [MIT](LICENSE). Proiectul a fost realizat prin „vibe
 
 ### Fedora, openSUSE și Flatpak
 
-În Fedora, folosește `sudo dnf install ./dist/rpm/fedora/vsar-0.4.1-1.fedora.noarch.rpm`. În openSUSE, folosește `sudo zypper install ./dist/rpm/opensuse/vsar-0.4.1-1.opensuse.noarch.rpm`. Construiești pachetele cu rpmbuild și `./build-rpm.sh fedora` sau `./build-rpm.sh opensuse`. Pentru o versiune semnată, [verifică întâi cheia și pachetul RPM](docs/releases.md#rpm-signatures). Actualizarea prin Zypper fără intervenție cere o cheie de semnare de încredere. Am [testat pe Fedora și openSUSE](docs/testing.md) cu dispozitive virtuale. Pe aceste două distribuții rămân de verificat sesiunile grafice complete și dispozitivele fizice.
+În Fedora, folosește `sudo dnf install ./dist/rpm/fedora/vsar-0.4.2-1.fedora.noarch.rpm`. În openSUSE, folosește `sudo zypper install ./dist/rpm/opensuse/vsar-0.4.2-1.opensuse.noarch.rpm`. Construiești pachetele cu rpmbuild și `./build-rpm.sh fedora` sau `./build-rpm.sh opensuse`. Pentru o versiune semnată, [verifică întâi cheia și pachetul RPM](docs/releases.md#rpm-signatures). Actualizarea prin Zypper fără intervenție cere o cheie de semnare de încredere. Am [testat pe Fedora și openSUSE](docs/testing.md) cu dispozitive virtuale. Pe aceste două distribuții rămân de verificat sesiunile grafice complete și dispozitivele fizice.
 
-Instalează Flatpak cu `flatpak install --user ./dist/flatpak/vsar-0.4.1-x86_64.flatpak`. Pornește aplicația din meniu sau cu `flatpak run io.github.gabriel_moisa.vsar`. Pentru construire folosește runtime-ul GNOME 50 și `./build-flatpak.sh`. Aplicația are acces la directorul video, sunet, accelerare grafică, portaluri și rețea pentru actualizări. Accesul direct la cameră și pictograma din bara de sistem pot lipsi. Pentru V4L2 recomandăm pachetul nativ.
+Instalează Flatpak cu `flatpak install --user ./dist/flatpak/vsar-0.4.2-x86_64.flatpak`. Pornește aplicația din meniu sau cu `flatpak run io.github.gabriel_moisa.vsar`. Pentru construire folosește runtime-ul GNOME 50 și `./build-flatpak.sh`. Aplicația are acces la directorul video, sunet, accelerare grafică, portaluri și rețea pentru actualizări. Accesul direct la cameră și pictograma din bara de sistem pot lipsi. Pentru V4L2 recomandăm pachetul nativ.
 
 ## Actualizări
 

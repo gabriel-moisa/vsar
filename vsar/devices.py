@@ -36,10 +36,23 @@ class DeviceMenu(Gtk.MenuButton):
         self.caption.set_text(self.description if self.switch.get_active() else tr("None"))
         self.set_tooltip_text(self.description if self.switch.get_active() else tr("Audio source off"))
 
+    @staticmethod
+    def _option(title, selected):
+        button = Gtk.Button()
+        button.add_css_class("flat")
+        row = Gtk.Box(spacing=12)
+        row.append(Gtk.Label(label=title, xalign=0, hexpand=True, max_width_chars=42,
+                             ellipsize=Pango.EllipsizeMode.END))
+        mark = Gtk.Image.new_from_icon_name("object-select-symbolic")
+        mark.set_opacity(1 if selected else 0)
+        row.append(mark)
+        button.set_child(row)
+        return button
+
     def _refresh(self, *_):
         listing = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=3)
-        off = Gtk.Button(label=("    " if self.switch.get_active() else "✓  ") + tr("None"))
-        off.add_css_class("flat")
+        active = self.switch.get_active()
+        off = self._option(tr("None"), not active)
         off.set_tooltip_text(tr("Disable this audio source"))
         off.connect("clicked", self._disable)
         listing.append(off)
@@ -50,11 +63,7 @@ class DeviceMenu(Gtk.MenuButton):
             options = [(None, tr("Default") + " · " + default_name)]
             options.extend((key, value[0]) for key, value in choices.items())
             for key, description in options:
-                button = Gtk.Button()
-                button.add_css_class("flat")
-                title = ("✓  " if self.switch.get_active() and key == self.selected else "    ") + description
-                button.set_child(Gtk.Label(label=title, xalign=0, max_width_chars=42,
-                                           ellipsize=Pango.EllipsizeMode.END))
+                button = self._option(description, active and key == self.selected)
                 button.set_tooltip_text(description + ("\n" + key if key else ""))
                 button.connect("clicked", self._pick, key, description)
                 listing.append(button)

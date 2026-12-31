@@ -30,6 +30,14 @@ window.vsar-dark.csd { border: 1px solid #343946; box-shadow: none;}
          font-weight: bold; box-shadow: none; border: none;}
 .photo:hover { background: #40547b;}
 .vsar-dark menubutton > button { background: #303746; color: white; box-shadow: none; border: none;}
+dropdown popover row image { margin-left: 10px; }
+.vsar-dark popover > contents, .vsar-dark popover > arrow {
+    background: #282f3e; color: #f5f6fa; border: 1px solid #49546a;
+}
+.vsar-dark popover listview { background: #282f3e; color: #f5f6fa; }
+.vsar-dark popover listview > row { color: inherit; border-radius: 6px; }
+.vsar-dark popover listview > row:selected { background: #35496f; color: white; }
+.vsar-dark popover listview > row:hover { background: #414e65; }
 .vsar-dark popover button.flat { color: inherit;}
 .vsar-dark popover button.flat:hover { background: alpha(currentColor, 0.12);}
 .action:disabled, .photo:disabled { opacity: 0.5;}

@@ -14,6 +14,28 @@ LENGTHS = (0, 30, 60, 120)
 THEMES = ("system", "dark", "light")
 
 
+def set_color_scheme(theme):
+    """Apply the Studio choice to this process, respecting GTK_THEME."""
+    if GLib.getenv("GTK_THEME"):
+        return
+    settings = Gtk.Settings.get_default()
+    scheme = "gtk-interface-color-scheme"
+    if not settings.find_property(scheme):
+        if theme == "system":
+            settings.reset_property("gtk-application-prefer-dark-theme")
+        else:
+            settings.set_property("gtk-application-prefer-dark-theme", theme == "dark")
+        return
+    # GTK 4.22 can unload an external theme's resources (e.g. Yaru) when
+    # changing the scheme. Change it only while GTK's built-in theme is active.
+    if theme == "system":
+        settings.reset_property(scheme)
+        settings.reset_property("gtk-theme-name")
+    else:
+        settings.set_property("gtk-theme-name", "Default")
+        settings.set_property(scheme, getattr(Gtk.InterfaceColorScheme, theme.upper()))
+
+
 def async_result(job, done):
     def run():
         try:
@@ -125,10 +147,10 @@ class Studio(Gtk.Window):
         note(box, "The logo appears in the upper right of the video.")
 
         box = page(self.book, "Settings")
-        self.theme = drop(box, "Appearance", ("System", "Dark", "Light"), 1)
+        self.theme = drop(box, "Appearance", ("System", "Dark", "Light"))
+        self.theme.connect("notify::selected", self.apply_theme)
         self.language = drop(box, "Language", ("System", "English", "Română"))
         note(box, "Restart VSAR to change the language.")
-        self.theme.connect("notify::selected", self.apply_theme)
         self.bind = button("Enable global shortcuts", self.bind_keys)
         box.append(self.bind)
         self.key_text = note(box, "The desktop must support the GlobalShortcuts portal.")
@@ -177,10 +199,11 @@ class Studio(Gtk.Window):
                 "system_gain": int(self.volumes[0].get_value()), "mic_gain": int(self.volumes[1].get_value())}
 
     def restore(self, data):
-        for key, widget, options in (("language", self.language, LANGUAGES),
-                                     ("theme", self.theme, THEMES)):
-            if data.get(key) in options:
-                widget.set_selected(options.index(data[key]))
+        if data.get("language") in LANGUAGES:
+            self.language.set_selected(LANGUAGES.index(data["language"]))
+        # Starting in System mode leaves the desktop theme untouched.
+        theme = data.get("theme")
+        self.theme.set_selected(THEMES.index(theme if theme in THEMES else "dark"))
         if data.get("quality") in range(len(QUALITIES)):
             self.quality.set_selected(data["quality"])
         for key, widget, low, high in (("bitrate", self.rate, 250, 50000),
@@ -197,20 +220,10 @@ class Studio(Gtk.Window):
                     self.set_logo(logo)
             except OSError:
                 pass
-        self.apply_theme()
 
     def apply_theme(self, *_):
         theme = THEMES[self.theme.get_selected()]
-        settings = Gtk.Settings.get_default()
-        key = "gtk-interface-color-scheme"
-        if not settings.find_property(key):
-            key = "gtk-application-prefer-dark-theme"
-        if theme == "system":
-            settings.reset_property(key)
-        elif key == "gtk-interface-color-scheme":
-            settings.set_property(key, getattr(Gtk.InterfaceColorScheme, theme.upper()))
-        else:
-            settings.set_property(key, theme == "dark")
+        set_color_scheme(theme)
         for widget in (self.win, self, self.win.panel):
             if theme == "dark":
                 widget.add_css_class("vsar-dark")

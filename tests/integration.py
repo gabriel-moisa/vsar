@@ -15,7 +15,7 @@ from gi.repository import Gio, GLib
 
 from vsar import portal, preferences, tray, updates, webcam
 from vsar.media import Gst
-from vsar.window import Gtk, Window
+from vsar.window import Gtk, Window, load_styles
 
 SESSION = portal.ROOT + "/session/test/vsar"
 XML = f"""
@@ -337,10 +337,26 @@ class Integration(unittest.TestCase):
             rates = [10 * sum(x < 0 <= y for x, y in zip(block, block[1:])) for block in blocks]
             self.assertAlmostEqual(median(rates), expected, delta=50)
 
+    def check_menus(self, win, desktop_theme):
+        # A lost theme leaves dropdowns and their menu rows as bare text.
+        height = Gtk.Orientation.VERTICAL
+        text = Gtk.Label(label=win.profiles[0].title).measure(height, -1).natural
+        for theme in (1, 0, 2, 1, 0, 1):
+            win.studio.theme.set_selected(theme)
+            if theme == 0:
+                self.assertEqual(Gtk.Settings.get_default().props.gtk_theme_name, desktop_theme)
+            for widget in (win.format, win.output, win.mic, win.studio.quality, win.panel.selector):
+                self.assertGreater(widget.measure(height, -1).natural, text, widget.get_css_name())
+            toggle = next(w for w in win.format if isinstance(w, Gtk.ToggleButton))
+            menu = next(w for w in win.format if isinstance(w, Gtk.Popover))
+            toggle.set_active(True)
+            self.wait_for(lambda: menu.get_mapped() and menu.get_height() > 0)
+            self.assertGreater(menu.get_height(), text * len(win.profiles))
+            menu.popdown()
+            self.wait_for(lambda: not menu.get_mapped())
+
     def check_studio(self, win, host):
         studio = win.studio
-        for theme in (0, 2, 1):
-            studio.theme.set_selected(theme)
         win.system.set_active(True)
         win.microphone.set_active(True)
         studio.bind_keys()
@@ -419,6 +435,8 @@ class Integration(unittest.TestCase):
         stub = PortalStub()
         app = Gtk.Application(application_id="io.github.gabriel_moisa.vsar.Test")
         app.register()
+        load_styles()
+        desktop_theme = Gtk.Settings.get_default().props.gtk_theme_name
         self.win = win = Window(app, {"AvailableSourceTypes": 3, "AvailableCursorModes": 2})
         win.folder = Path.home() / "Clips"
         win.folder.mkdir()
@@ -433,6 +451,8 @@ class Integration(unittest.TestCase):
         self.assertEqual(win.profiles[win.format.get_selected()].encoder, "libx264")
         win.format.set_selected(0)
         win.present()
+        self.wait_for(lambda: win.format.get_width() > 0)
+        self.check_menus(win, desktop_theme)
         self.assertFalse(win.tray.available)
         host = TrayHost(stub.bus)
         self.wait_for(lambda: win.tray.available)

@@ -22,7 +22,7 @@ For an offline Flatpak install, transfer the installer and the x86-64 bundle tog
 
 Launch VSAR from the applications menu or run `vsar`. Check the installed version and capture capabilities with `vsar --version` and `vsar --check`.
 
-## Install VSAR 0.4.1 locally
+## Install VSAR 0.4.2 locally
 
 The current checkout builds installable packages. Public releases can lag behind this checkout. From a prepared checkout, run `./install.sh` as a regular user. It selects a matching package in `dist/` or builds one if it is missing. Launch **VSAR** from the desktop applications menu or run `vsar` from any directory. Check the installed version with `vsar --version`. Only the package manager needs administrator privileges.
 
@@ -39,7 +39,7 @@ vsar --check
 vsar
 ```
 
-The installer uses a local Arch package or builds one with makepkg. To install a downloaded package directly, use `sudo pacman -U ./vsar-0.4.1-1-any.pkg.tar.zst`. Pacman asks for authorization to install dependencies and VSAR. To build without installing VSAR, run `./build-arch.sh`. To remove it, run `sudo pacman -R vsar`. The Ubuntu release installer contains only a Debian package.
+The installer uses a local Arch package or builds one with makepkg. To install a downloaded package directly, use `sudo pacman -U ./vsar-0.4.2-1-any.pkg.tar.zst`. Pacman asks for authorization to install dependencies and VSAR. To build without installing VSAR, run `./build-arch.sh`. To remove it, run `sudo pacman -R vsar`. The Ubuntu release installer contains only a Debian package.
 
 Use the portal backend for your desktop. Plasma uses `xdg-desktop-portal-kde`, GNOME uses `xdg-desktop-portal-gnome`, Hyprland uses `xdg-desktop-portal-hyprland` and Sway uses `xdg-desktop-portal-wlr`. Window capture depends on the backend. Audio needs a running PulseAudio server or `pipewire-pulse`. Optional packages include `ffmpeg` for H.264 and `v4l-utils` for camera controls.
 
@@ -50,20 +50,20 @@ The [CachyOS test](docs/testing.md) used KDE Plasma on Wayland in an isolated li
 For a local build run these commands in the project directory. When installing a downloaded [release](https://github.com/gabriel-moisa/vsar/releases), use the filename and path of that release.
 
 ```sh
-sudo apt install ./dist/vsar_0.4.1-1_all.deb
+sudo apt install ./dist/vsar_0.4.2-1_all.deb
 vsar --check
 vsar
 ```
 
-Alternatively, download and extract `vsar-0.4.1-installer.tar.gz`, enter the extracted folder and run `./install.sh`. The script uses APT to install the included package and resolve dependencies. Only installation needs administrator privileges.
+Alternatively, download and extract `vsar-0.4.2-installer.tar.gz`, enter the extracted folder and run `./install.sh`. The script uses APT to install the included package and resolve dependencies. Only installation needs administrator privileges.
 
 Launch **VSAR** from the applications menu or a terminal. To uninstall, run `sudo apt remove vsar`. Recordings and screenshots are kept. This project build is unsigned and distributed independently of the official Ubuntu archive. It adds no repositories or background services.
 
 ## Fedora, openSUSE and Flatpak
 
-For an RPM, use `sudo dnf install ./dist/rpm/fedora/vsar-0.4.1-1.fedora.noarch.rpm` or `sudo zypper install ./dist/rpm/opensuse/vsar-0.4.1-1.opensuse.noarch.rpm`. To build with rpmbuild, use `./build-rpm.sh fedora` or `./build-rpm.sh opensuse`. For a signed release, [verify the RPM key and package](docs/releases.md#rpm-signatures) first. Unattended Zypper updates need a trusted signing key. The [tests on Fedora and openSUSE](docs/testing.md) used virtual devices. Physical devices and full desktop sessions on those two distributions still need testing.
+For an RPM, use `sudo dnf install ./dist/rpm/fedora/vsar-0.4.2-1.fedora.noarch.rpm` or `sudo zypper install ./dist/rpm/opensuse/vsar-0.4.2-1.opensuse.noarch.rpm`. To build with rpmbuild, use `./build-rpm.sh fedora` or `./build-rpm.sh opensuse`. For a signed release, [verify the RPM key and package](docs/releases.md#rpm-signatures) first. Unattended Zypper updates need a trusted signing key. The [tests on Fedora and openSUSE](docs/testing.md) used virtual devices. Physical devices and full desktop sessions on those two distributions still need testing.
 
-To install a bundle, run `flatpak install --user ./dist/flatpak/vsar-0.4.1-x86_64.flatpak`. Launch it from the menu or use `flatpak run io.github.gabriel_moisa.vsar`. To build locally, install the GNOME 50 runtime with `flatpak install --user flathub org.gnome.Platform//50` and run `./build-flatpak.sh`. Flatpak has access to Videos, the desktop portals, graphics, PulseAudio and the network for updates. Other folders use the file chooser. Direct webcam access and the tray may be unavailable in the sandbox. Prefer the native package for V4L2.
+To install a bundle, run `flatpak install --user ./dist/flatpak/vsar-0.4.2-x86_64.flatpak`. Launch it from the menu or use `flatpak run io.github.gabriel_moisa.vsar`. To build locally, install the GNOME 50 runtime with `flatpak install --user flathub org.gnome.Platform//50` and run `./build-flatpak.sh`. Flatpak has access to Videos, the desktop portals, graphics, PulseAudio and the network for updates. Other folders use the file chooser. Direct webcam access and the tray may be unavailable in the sandbox. Prefer the native package for V4L2.
 
 ## Updates
 

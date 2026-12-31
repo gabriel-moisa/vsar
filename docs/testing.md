@@ -1,5 +1,20 @@
 # VSAR test notes
 
+## 0.4.2 menus, 31 December 2026
+
+On Ubuntu with GTK 4.22.4 and Yaru-sage-dark, applying the color scheme
+in 0.4.1 unloaded the theme stylesheet. In a private Wayland session the
+Format menu showed text from the underlying rows. The dropdown measured
+18 pixels high and had no arrow.
+
+The same display with 0.4.2 showed an opaque menu, a separate check mark
+and a 32-pixel dropdown with an arrow. Tests covered startup in Dark,
+Light and System modes, repeated theme changes, device menus, Studio
+and the camera selector. The tests used simulated devices, English and
+Romanian labels, a headless Wayland compositor and Xvfb. The integration
+test checks menu sizing relative to the label font and restores the
+desktop theme when System is selected.
+
 ## 0.4.1 local builds, 31 December 2026
 
 The Ubuntu 26.04 and Arch Linux runs passed 29 unit and media tests,

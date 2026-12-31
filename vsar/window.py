@@ -892,6 +892,13 @@ class Window(Gtk.ApplicationWindow):
         return True
 
 
+def load_styles():
+    css = Gtk.CssProvider()
+    css.load_from_path(str(Path(__file__).with_name("style.css")))
+    Gtk.StyleContext.add_provider_for_display(
+        Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+
+
 def main():
     GLib.set_application_name("VSAR")
     app = Gtk.Application(application_id="io.github.gabriel_moisa.vsar")
@@ -899,10 +906,7 @@ def main():
     def activate(application):
         window = application.get_active_window()
         if not window:
-            css = Gtk.CssProvider()
-            css.load_from_path(str(Path(__file__).with_name("style.css")))
-            Gtk.StyleContext.add_provider_for_display(
-                Gdk.Display.get_default(), css, Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+            load_styles()
             window = Window(application)
         window.present()
 

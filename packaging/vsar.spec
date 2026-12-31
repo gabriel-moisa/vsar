@@ -1,5 +1,5 @@
 Name:           vsar
-Version:        0.4.1
+Version:        0.4.2
 %if 0%{?vsar_suse} || 0%{?suse_version}
 Release:        1.opensuse
 %else
