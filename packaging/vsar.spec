@@ -1,5 +1,5 @@
 Name:           vsar
-Version:        0.4.0
+Version:        0.4.1
 %if 0%{?vsar_suse} || 0%{?suse_version}
 Release:        1.opensuse
 %else
@@ -26,10 +26,12 @@ Requires:       typelib-1_0-GdkPixbuf-2_0
 Requires:       typelib-1_0-Gst-1_0
 Requires:       gstreamer-plugins-base
 Requires:       gstreamer-plugins-good
+Requires:       gstreamer-plugins-good-extra
 Requires:       gstreamer-plugin-pipewire
 Recommends:     typelib-1_0-Dbusmenu-0_4
 %else
 Requires:       python3-cairo
+Requires:       gobject-introspection
 Requires:       gtk4
 Requires:       gstreamer1-plugins-base
 Requires:       gstreamer1-plugins-good

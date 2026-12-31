@@ -1,5 +1,45 @@
 # VSAR test notes
 
+## 0.4.1 local builds, 31 December 2026
+
+The Ubuntu 26.04 and Arch Linux runs passed 29 unit and media tests,
+eight release tests and the graphical scenario. The two-track test sends
+different signals to two private PipeWire devices, pauses three times and
+checks the order of the decoded tracks and the timing of every Opus packet.
+Two additional runs with 35 pauses each stopped during capture and while
+paused. Both kept continuous 20 ms audio packets. A longer run with 20
+pauses produced 60.84 seconds of audio on each track for 60.85 seconds on
+the application timer.
+
+On CachyOS Desktop 261123 in KVM, KDE Plasma 6.8.3 on Wayland offered
+ScreenCast v6 and Screenshot v2. The installed native application opened
+from the application menu. It saved a 1280 × 800 PNG, a 38.90 second
+recording of one 800 × 634 window and a 9.58 second recording of the
+1280 × 800 monitor. The tray menu started, paused, resumed and stopped
+the monitor recording. The GNOME 50 Flatpak saved a 5.91 second monitor
+recording after stopping during a pause. All three recordings decoded as
+30 fps VP9 and two continuous stereo Opus tracks at 48 kHz. The virtual
+machine used emulated sound devices and had no physical camera.
+
+In the GNOME 50 runtime tested here, the PipeWire 1.6.8 GStreamer plugin
+logged a `gst_mini_object_unref` assertion on the first frame with keepalive
+enabled. The application still recorded and saved, and all streams decoded.
+The installed Flatpak test uses its normal permissions and private services.
+
+Package tests used isolated x86-64 systems with cached dependencies.
+Ubuntu 26.04.1 also upgraded directly from the public 0.2.0 DEB.
+Debian 13, Fedora 45 and openSUSE Tumbleweed used minimal distribution
+images in KVM, a virtual display and a simulated portal for recording.
+The RPM tests used a disposable key trusted only in the test machines.
+They covered the mandatory dependencies separately from optional tools.
+
+The 0.4.0 updater received simulated release metadata and package bytes.
+APT, Pacman, DNF and Zypper installed 0.4.1 after a damaged download was
+rejected. User preferences survived the upgrade. The Flatpak updater also
+rejected damaged bytes and saved the verified bundle. The test installed
+that bundle with the host's Flatpak CLI. It did not exercise a graphical
+software center or a published 0.4.1 download.
+
 ## 0.4.0 local build, 31 December 2026
 
 An installed Arch package ran on a CachyOS Desktop 261123 live image in a
@@ -87,4 +127,6 @@ xorg-server-xvfb, xorg-xauth, wireplumber, pipewire-pulse and ffmpeg.
 For a real CachyOS smoke test, run `vsar --check` from the desktop session.
 Check that ScreenCast offers a monitor. Record a short WebM, play it back,
 then repeat with microphone and system audio. Check the portal chooser,
-tray menu, PNG capture and window selection when advertised. The physical microphone, PNG selection, tray and individual windows still require a live CachyOS check.
+tray menu, PNG capture and window selection when advertised. The 0.4.1
+tests above cover the virtual desktop. A physical microphone and webcam
+still need a separate check on the target hardware.

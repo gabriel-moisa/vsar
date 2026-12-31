@@ -1,9 +1,11 @@
 """Run only via integration.sh on a private D-Bus and PipeWire daemon."""
+from array import array
 from datetime import datetime, timedelta
 import json
 import os
 from pathlib import Path
 import socket
+from statistics import median
 import subprocess
 import time
 import unittest
@@ -12,6 +14,7 @@ from unittest.mock import patch
 from gi.repository import Gio, GLib
 
 from vsar import portal, preferences, tray, updates, webcam
+from vsar.media import Gst
 from vsar.window import Gtk, Window
 
 SESSION = portal.ROOT + "/session/test/vsar"
@@ -275,6 +278,65 @@ class Integration(unittest.TestCase):
         win.video.set_selected(0)
         win.system.set_active(True)
 
+    def check_separate_tracks(self, win):
+        # Distinguishable signals on two private virtual devices also detect
+        # duplicated or swapped tracks. Never route a test tone to the desktop.
+        server = f"unix:{Path.home()}/pulse/native"
+        self.assertEqual(os.environ["PULSE_SERVER"], server)
+        signals = (("vsar_dummy", 360), ("second_sink", 910))
+        audio = Gst.parse_launch(" ".join(
+            f"audiotestsrc is-live=true freq={freq} volume=0.25 ! "
+            f"audio/x-raw,rate=48000,channels=2 ! pulsesink name=out{i} device={device}"
+            for i, (device, freq) in enumerate(signals)))
+        for i in range(len(signals)):
+            audio.get_by_name(f"out{i}").set_property("server", server)
+        previous, mic = win.last, win.mic.selected
+        try:
+            win.mic.selected = "second_mic"
+            self.assertNotEqual(audio.set_state(Gst.State.PLAYING), Gst.StateChangeReturn.FAILURE)
+            win.action.emit("clicked")
+            self.wait_for(lambda: win.state == "recording")
+            self.assertEqual(win.devices, ["vsar_dummy.monitor", "second_mic"])
+            self.wait_for(lambda: win.clock.get_text() >= "00:00:01")
+            for _ in range(3):
+                win.pause.emit("clicked")
+                self.assertEqual(win.state, "paused")
+                until = time.monotonic() + 0.13
+                self.wait_for(lambda: time.monotonic() >= until)
+                win.pause.emit("clicked")
+                self.assertEqual(win.state, "recording")
+                until = time.monotonic() + 0.19
+                self.wait_for(lambda: time.monotonic() >= until)
+            self.wait_for(lambda: win.clock.get_text() >= "00:00:02")
+            elapsed = time.monotonic() - win.begin
+            win.action.emit("clicked")
+            self.wait_for(lambda: win.state == "idle")
+        finally:
+            audio.set_state(Gst.State.NULL)
+            win.mic.selected = mic
+        self.assertNotEqual(win.last, previous, win.info.get_text())
+        data = json.loads(subprocess.check_output([
+            "ffprobe", "-v", "error", "-of", "json", "-show_entries",
+            "stream=codec_type,index:format=duration:packet=stream_index,pts_time", win.last]))
+        self.assertCountEqual([s["codec_type"] for s in data["streams"]], ["video", "audio", "audio"])
+        self.assertAlmostEqual(float(data["format"]["duration"]), elapsed, delta=0.25)
+        decode = ["ffmpeg", "-nostdin", "-v", "error", "-xerror", "-i", win.last]
+        subprocess.run(decode + ["-map", "0:v", "-f", "null", "-"], check=True)
+        tracks = [s["index"] for s in data["streams"] if s["codec_type"] == "audio"]
+        for index, (_, expected) in zip(tracks, signals):
+            pts = [float(p["pts_time"]) for p in data["packets"] if p["stream_index"] == index]
+            # Each Opus packet spans 20 ms. Allow for timestamp rounding.
+            for start, end in zip(pts, pts[1:]):
+                self.assertAlmostEqual(end - start, 0.020, delta=0.002)
+            raw = subprocess.check_output(decode + ["-map", f"0:{index}", "-ac", "1",
+                                                    "-ar", "48000", "-f", "s16le", "-"])
+            samples = array("h", raw)
+            self.assertAlmostEqual(len(samples) / 48000, elapsed, delta=0.25)
+            # Estimate the frequency from positive zero crossings in 100 ms windows.
+            blocks = (samples[i:i+4800] for i in range(4800, len(samples)-4800, 4800))
+            rates = [10 * sum(x < 0 <= y for x, y in zip(block, block[1:])) for block in blocks]
+            self.assertAlmostEqual(median(rates), expected, delta=50)
+
     def check_studio(self, win, host):
         studio = win.studio
         for theme in (0, 2, 1):
@@ -300,6 +362,8 @@ class Integration(unittest.TestCase):
         studio.rate.set_value(2500)
         self.assertEqual(studio.bitrate, 2500000)
         studio.separate.set_active(True)
+        self.check_separate_tracks(win)
+
         studio.drawing.set_active(True)
         studio.pointer.set_active(True)
         studio.set_logo(str(Path("docs/vsar.png").resolve()))

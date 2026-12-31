@@ -723,7 +723,8 @@ class Window(Gtk.ApplicationWindow):
             self.minimize()
         if self.board:
             self.board.present()
-        self.begin = time.monotonic()
+        # Live sources may already have recorded frames when GTK receives PLAYING.
+        self.begin = time.monotonic() - self.recording.elapsed()
         self.timer = GLib.timeout_add(500, self._tick)
 
     def _level(self, index, peak):

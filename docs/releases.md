@@ -15,17 +15,43 @@ sha256sum --check --ignore-missing VSAR-SHA256SUMS
 
 Stop on any error. Check that the installer and the package you intend to use both appear with an OK result. The detached signature covers the manifest, including the script. It does not configure a trusted package repository.
 
+## RPM signatures
+
+The openSUSE updater runs Zypper without a terminal. In a clean Tumbleweed test the transaction stopped on an unsigned package. RPM checks its own trusted keys separately from the detached signature on the file list.
+
+Use `scripts/prepare-release.py --sign-with` on a trusted signing machine with GnuPG and RPM 6. The script works on copies of the RPMs. It uses [V4 compatibility](https://rpm-software-management.github.io/rpm/man/rpmsign.1) on the first signing pass and checks each signature with the exported key in a temporary RPM database. Only then does it compute the installer hashes and create and sign the final manifest. The build outputs remain unchanged.
+
+On each test system, compare the public key's **full fingerprint** against an independently trusted copy. Import it only if you intend to trust that signing key system-wide. Use [rpmkeys](https://rpm.org/docs/latest/man/rpmkeys.8.html) to inspect the package for a valid signature from that key in addition to passing digests.
+
+```sh
+gpg --show-keys --fingerprint VSAR-RELEASE-KEY.asc
+# Only after independent verification and approval
+sudo rpmkeys --import VSAR-RELEASE-KEY.asc
+rpmkeys --checksig --verbose ./vsar-*.rpm
+```
+
+Use a clean test machine to check the initial install and a signed upgrade. Stop if a signature is missing, untrusted or invalid.
+
 ## Prepare a release
 
 1. Update the version in the application, Debian changelog, Arch recipe, RPM spec, man page and AppStream metadata. Check that all package names agree with `vsar/updates.py`.
-2. Run `python3 -m unittest discover`, `python3 scripts/test_release.py` and `tests/integration.sh` in the source checkout. Test the actual screen selection dialog on a desktop.
-3. Build the [native packages and Flatpak](../README.md) using the same source revision. Put the outputs under `dist/`, preserving the arch, rpm and flatpak subdirectories. Keep previously published assets unchanged.
-4. Run `python3 scripts/prepare-release.py`. It creates a new, flat `dist/release-VERSION/` directory, with a version-specific installer and SHA-256 manifest. The installer uses only the package from its own release. The script rejects a missing package and refuses to replace an existing release directory.
-5. Test `sh install-vsar.sh --local --verify-only` in the release directory and test an install and an upgrade on disposable systems. Test the AUR recipe with the same archive.
-6. Review the files, then use `scripts/sign-release.sh dist/release-VERSION FULL_SIGNING_FINGERPRINT` on a trusted signing machine. It exports the public key, signs the manifest and checks the signature in a temporary keyring. Keep private keys off the build runners.
-7. Attach the exact reviewed files to the corresponding GitHub release. Check that the tag matches the package version and verify the downloads again after publication. Do not mix checksums from two builds.
+2. Run `python3 -m unittest discover`, `python3 scripts/test_release.py` and `tests/integration.sh` in the source checkout. Test the screen selection dialog on a desktop.
+3. Build the [native packages and Flatpak](../README.md) from the same revision. Keep the original `dist/arch`, `dist/rpm` and `dist/flatpak` layout. Install the Flatpak for your user and run `tests/integration.sh --flatpak` against it.
+4. For unsigned checks, run `python3 scripts/prepare-release.py`. It creates a new `dist/release-VERSION/` with packages, source archives, a version-specific installer and a SHA-256 manifest. It rejects missing inputs and refuses to replace an existing release directory.
+5. For a signed release, review the original builds and run the following command on a trusted machine. Set `key` to the complete uppercase fingerprint of the approved signing key. Keep the private key off build runners.
 
-The GitHub Actions workflow runs tests on push and pull requests. A manual run also assembles a complete release artifact. A pushed version tag additionally prepares a draft for review. On a workflow-generated draft, download and verify its assets, sign the existing manifest and add the two signature-related files before publishing. Avoid rebuilding the packages after signing.
+   ```sh
+   version=$(python3 -c 'from vsar import __version__; print(__version__)')
+   python3 scripts/prepare-release.py --sign-with "${key:?Set the signing fingerprint}" \
+       --output "dist/release-$version-signed"
+   ```
+
+6. [Verify the manifest](#verify-downloads) and [both RPM signatures](#rpm-signatures). Run `sh install-vsar.sh --local --verify-only` from the signed directory. Test a fresh install and an upgrade on disposable systems for each distro. Use the same source archive for the AUR recipe.
+7. Attach the exact reviewed files to the corresponding GitHub release. Check that the tag matches the package version and verify the downloads again after publication. Keep previously published assets unchanged.
+
+The helper `scripts/sign-release.sh` covers the manifest only. Changing an RPM after staging invalidates the package digest embedded in the installer. Always stage again from the original build outputs after such a change.
+
+When using the GitHub Actions workflow, a manual run assembles unsigned assets and a version tag prepares a draft for review. Download the assets, check their digests and restore their original layout under `dist/`. Use the signing command above. Replace the RPMs, installer and manifest in the draft and attach the detached signature and public key. Verify the complete draft before publishing.
 
 ## Arch User Repository
 

@@ -11,8 +11,15 @@ work=$(mktemp -d)
 trap 'rm -r -- "$work"' EXIT
 build="$work/build"
 flatpak build-init "$build" "$app" org.gnome.Platform org.gnome.Platform "$branch"
-ln -s "$build/files" "$work/app"
+# Some versions of install -D replace a directory symlink while creating
+# intermediate directories. Stage a real /app and verify what will be exported.
 sh packaging/stage.sh "$work" /app
+cp -a "$work/app/." "$build/files/"
+test -x "$build/files/bin/vsar"
+test -f "$build/files/share/applications/$app.desktop"
+for module in vsar/*.py vsar/style.css; do
+    cmp "$module" "$build/files/share/vsar/$module"
+done
 flatpak build-finish --command=vsar --share=ipc --share=network \
     --socket=wayland --socket=fallback-x11 --socket=pulseaudio --device=dri \
     --filesystem=xdg-videos:create --talk-name=org.kde.StatusNotifierWatcher "$build"

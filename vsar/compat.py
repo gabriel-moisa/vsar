@@ -96,6 +96,10 @@ def video_modes(cast):
 
 
 def pipewire_status():
+    if os.path.exists("/.flatpak-info"):
+        # A portal-supplied fd is enough. Probing the host socket with
+        # pw-cli would warn on a working sandbox and bypass the normal path.
+        return "info", "Screen capture connects through the desktop portal."
     if not shutil.which("pw-cli"):
         return "warn", f"Optional check unavailable. Install {pkg('pipewire-bin', 'pipewire')} for pw-cli."
     try:
@@ -201,7 +205,7 @@ def audio_issue():
     from .media import missing_elements
     if not shutil.which("pactl"):
         return f"Missing pactl from {pkg('pulseaudio-utils', 'libpulse')}."
-    if missing_elements("pulsesrc", "audiomixer", "audioconvert", "audioresample"):
+    if missing_elements("pulsesrc", "audiomixer", "audioconvert", "audioresample", "audiorate"):
         return f"Check {pkg('gstreamer1.0-plugins-base', 'gst-plugins-base')} and {pkg('gstreamer1.0-plugins-good', 'gst-plugins-good')}."
     return None
 

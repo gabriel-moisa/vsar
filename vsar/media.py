@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import os
 from pathlib import Path
 import shutil
+from threading import Thread
 
 import gi
 gi.require_version("Gst", "1.0")
@@ -275,6 +276,10 @@ def build_pipeline(output, fps, devices, remote, region, profile, camera=None, l
         launch.append(f"{primary} ! identity name=video_time single-segment=true ! videorate name=rate {skip} "
                       f"! video/x-raw,framerate={fps}/1 ! videoconvert ! {video} ! queue ! mux.{video_pad}")
     if devices:
+        # A pause can cut through a mixer buffer on either track. After the
+        # paused interval is removed, fill residual gaps with silence so the
+        # encoded samples stay on the video timeline across repeated pauses.
+        audio_output = "audiorate tolerance=1000000 ! " + audio_output
         if not separate:
             launch.append("audiomixer name=mix ! identity name=audio_time single-segment=true "
                           f"! {audio_output} ! queue ! mux.audio_0")
@@ -318,7 +323,11 @@ def build_pipeline(output, fps, devices, remote, region, profile, camera=None, l
 
 def configure_audio(pipeline, devices):
     for idx, device in enumerate(devices):
-        pipeline.get_by_name(f"audio{idx}").set_property("device", device)
+        # Timestamp live audio against the same running clock as the video.
+        # A discontinuity in pulsesrc's default skew correction can jump by
+        # millions of seconds and make audiomixer fill the gap with silence.
+        pipeline.get_by_name(f"audio{idx}").set_properties(
+            device=device, slave_method="re-timestamp")
         if len(devices) > 1 and pipeline.get_by_name("mix"):
             pipeline.get_by_name("mix").get_static_pad(f"sink_{idx}").set_property(
                 "volume", 0.7)
@@ -364,6 +373,7 @@ class Recording:
         self.bus.add_signal_watch()
         self.listener = self.bus.connect("message", self._message)
         self.playing = False
+        self.stopping = False
 
     def start(self):
         if self.rate_lock:
@@ -398,6 +408,12 @@ class Recording:
                 self.playing = True
                 self.started()
 
+    def elapsed(self):
+        now = self.paused_at if self.paused else self.pipeline.get_current_running_time()
+        if now == Gst.CLOCK_TIME_NONE:
+            return 0.0
+        return max(0, now - self.removed_time) / Gst.SECOND
+
     def set_volume(self, index, gain, mute):
         if self.pipeline is not None:
             element = self.pipeline.get_by_name(f"gain{index}")
@@ -413,7 +429,7 @@ class Recording:
         return Gst.PadProbeReturn.REMOVE
 
     def set_paused(self, paused):
-        if not self.playing or self.pipeline is None or self.paused == paused:
+        if not self.playing or self.pipeline is None or self.stopping or self.paused == paused:
             return False
         # Keep the portal and device clocks running. Drop raw media before
         # videorate and the encoders. Both single-segment identities translate
@@ -439,16 +455,19 @@ class Recording:
         return True
 
     def stop(self):
+        if self.pipeline is None or self.stopping:
+            return
         if not self.playing:
             self.finish("Recording stopped before the first frame.")
             return
-        if self.pipeline is None:
-            return
-        # Older pipewiresrc can swallow an EOS sent to the whole pipeline.
-        # End each stream at its queue so the muxer receives all final packets.
+        self.stopping = True
+        # Older pipewiresrc can swallow EOS sent to the whole pipeline.
+        # A serialized event can block on another stream at the muxer. Let
+        # each source drain independently and keep the GTK timeout running.
         for name in self.sources:
             pad = self.pipeline.get_by_name(name).get_static_pad("src")
-            pad.push_event(Gst.Event.new_eos())
+            Thread(target=pad.push_event, args=(Gst.Event.new_eos(),),
+                   name=f"vsar-eos-{name}", daemon=True).start()
 
     def finish(self, error=None):
         if self.pipeline is None:

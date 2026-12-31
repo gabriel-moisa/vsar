@@ -8,7 +8,7 @@ Record a monitor, window, selected area, webcam or audio alone. Add a movable ca
 
 ## Install from a release
 
-Starting with 0.4.0, releases include a standalone installer. Check that [the release](https://github.com/gabriel-moisa/vsar/releases/latest) has an `install-vsar.sh` asset. On Ubuntu, Debian, CachyOS, Arch Linux, Fedora or openSUSE run the following command as a regular user in a new directory.
+Starting with 0.4.1, releases include a standalone installer. Check that [the release](https://github.com/gabriel-moisa/vsar/releases/latest) has an `install-vsar.sh` asset. On Ubuntu, Debian, CachyOS, Arch Linux, Fedora or openSUSE run the following command as a regular user in a new directory.
 
 ```sh
 curl -fLSs https://github.com/gabriel-moisa/vsar/releases/latest/download/install-vsar.sh -o install-vsar.sh && sh install-vsar.sh
@@ -18,9 +18,11 @@ If curl is missing on Ubuntu, run `sudo apt update && sudo apt install curl` fir
 
 Use `sh install-vsar.sh --download-only` to save a package, `--verify-only` to check a download or `--flatpak` for the x86-64 Flatpak. To transfer an installer between computers, copy the script and the matching package together, then use `sh install-vsar.sh --local`. Dependencies may still require an internet connection. If you have the full set of release files, see [release verification and packaging](docs/releases.md).
 
+For an offline Flatpak install, transfer the installer and the x86-64 bundle together. Run `sh install-vsar.sh --local --flatpak` in a terminal. The installer uses an existing GNOME 50 runtime. If the runtime is missing, allow Flatpak to download it.
+
 Launch VSAR from the applications menu or run `vsar`. Check the installed version and capture capabilities with `vsar --version` and `vsar --check`.
 
-## Install VSAR 0.4.0 locally
+## Install VSAR 0.4.1 locally
 
 The current checkout builds installable packages. Public releases can lag behind this checkout. From a prepared checkout, run `./install.sh` as a regular user. It selects a matching package in `dist/` or builds one if it is missing. Launch **VSAR** from the desktop applications menu or run `vsar` from any directory. Check the installed version with `vsar --version`. Only the package manager needs administrator privileges.
 
@@ -37,7 +39,7 @@ vsar --check
 vsar
 ```
 
-The installer uses a local Arch package or builds one with makepkg. To install a downloaded package directly, use `sudo pacman -U ./vsar-0.4.0-1-any.pkg.tar.zst`. Pacman asks for authorization to install dependencies and VSAR. To build without installing VSAR, run `./build-arch.sh`. To remove it, run `sudo pacman -R vsar`. The Ubuntu release installer contains only a Debian package.
+The installer uses a local Arch package or builds one with makepkg. To install a downloaded package directly, use `sudo pacman -U ./vsar-0.4.1-1-any.pkg.tar.zst`. Pacman asks for authorization to install dependencies and VSAR. To build without installing VSAR, run `./build-arch.sh`. To remove it, run `sudo pacman -R vsar`. The Ubuntu release installer contains only a Debian package.
 
 Use the portal backend for your desktop. Plasma uses `xdg-desktop-portal-kde`, GNOME uses `xdg-desktop-portal-gnome`, Hyprland uses `xdg-desktop-portal-hyprland` and Sway uses `xdg-desktop-portal-wlr`. Window capture depends on the backend. Audio needs a running PulseAudio server or `pipewire-pulse`. Optional packages include `ffmpeg` for H.264 and `v4l-utils` for camera controls.
 
@@ -48,20 +50,20 @@ The [CachyOS test](docs/testing.md) used KDE Plasma on Wayland in an isolated li
 For a local build run these commands in the project directory. When installing a downloaded [release](https://github.com/gabriel-moisa/vsar/releases), use the filename and path of that release.
 
 ```sh
-sudo apt install ./dist/vsar_0.4.0-1_all.deb
+sudo apt install ./dist/vsar_0.4.1-1_all.deb
 vsar --check
 vsar
 ```
 
-Alternatively, download and extract `vsar-0.4.0-installer.tar.gz`, enter the extracted folder and run `./install.sh`. The script uses APT to install the included package and resolve dependencies. Only installation needs administrator privileges.
+Alternatively, download and extract `vsar-0.4.1-installer.tar.gz`, enter the extracted folder and run `./install.sh`. The script uses APT to install the included package and resolve dependencies. Only installation needs administrator privileges.
 
 Launch **VSAR** from the applications menu or a terminal. To uninstall, run `sudo apt remove vsar`. Recordings and screenshots are kept. This project build is unsigned and distributed independently of the official Ubuntu archive. It adds no repositories or background services.
 
 ## Fedora, openSUSE and Flatpak
 
-For an RPM, use `sudo dnf install ./dist/rpm/fedora/vsar-0.4.0-1.fedora.noarch.rpm` or `sudo zypper install ./dist/rpm/opensuse/vsar-0.4.0-1.opensuse.noarch.rpm`. To build with rpmbuild, use `./build-rpm.sh fedora` or `./build-rpm.sh opensuse`. These packages still need a native desktop test.
+For an RPM, use `sudo dnf install ./dist/rpm/fedora/vsar-0.4.1-1.fedora.noarch.rpm` or `sudo zypper install ./dist/rpm/opensuse/vsar-0.4.1-1.opensuse.noarch.rpm`. To build with rpmbuild, use `./build-rpm.sh fedora` or `./build-rpm.sh opensuse`. For a signed release, [verify the RPM key and package](docs/releases.md#rpm-signatures) first. Unattended Zypper updates need a trusted signing key. The [tests on Fedora and openSUSE](docs/testing.md) used virtual devices. Physical devices and full desktop sessions on those two distributions still need testing.
 
-To install a bundle, run `flatpak install --user ./dist/flatpak/vsar-0.4.0-x86_64.flatpak`. Launch it from the menu or use `flatpak run io.github.gabriel_moisa.vsar`. To build locally, install the GNOME 50 runtime with `flatpak install --user flathub org.gnome.Platform//50` and run `./build-flatpak.sh`. Flatpak has access to Videos, the desktop portals, graphics, PulseAudio and the network for updates. Other folders use the file chooser. Direct webcam access and the tray may be unavailable in the sandbox. Prefer the native package for V4L2.
+To install a bundle, run `flatpak install --user ./dist/flatpak/vsar-0.4.1-x86_64.flatpak`. Launch it from the menu or use `flatpak run io.github.gabriel_moisa.vsar`. To build locally, install the GNOME 50 runtime with `flatpak install --user flathub org.gnome.Platform//50` and run `./build-flatpak.sh`. Flatpak has access to Videos, the desktop portals, graphics, PulseAudio and the network for updates. Other folders use the file chooser. Direct webcam access and the tray may be unavailable in the sandbox. Prefer the native package for V4L2.
 
 ## Updates
 
@@ -69,7 +71,7 @@ In **Studio → Settings** choose **Check for updates** or run `vsar --check-upd
 
 Choose **Install update…** while idle or run `vsar --update` and confirm. VSAR checks the latest stable release in this repository. It requires the expected filename for the platform, the size and the GitHub asset SHA-256 digest. The digest checks the download against GitHub metadata. It is not a separate publisher signature. With missing metadata, use the releases link and review the package manually. The system package manager handles native upgrades via polkit or sudo. The Flatpak build opens the verified bundle in the host software center. Quit VSAR completely and reopen it after upgrading. On older releases, install the new package once to get these controls.
 
-## Studio in 0.4.0
+## Studio
 
 - **Capture** controls target bitrate, minimize on start, a local start date and time (`YYYY-MM-DD HH:MM`) and a stop limit in minutes of active recording. Keep VSAR running and the desktop awake. The portal may require confirmation at start. The free-space estimate uses the observed file size and leaves a 512 MiB reserve.
 - **Replay** replaces continuous saving. Select WebM and Single file, then choose 30, 60 or 120 seconds. **Ctrl+B** exports recent complete segments. Stop also saves the last buffer. Boundaries follow keyframes, usually about two seconds apart. FFmpeg and ffprobe are required.
@@ -190,8 +192,11 @@ Ubuntu 22.04 uses the older GTK folder chooser and lacks VP9 in its MP4 muxer. H
 
 ```sh
 /usr/bin/python3 -m unittest discover
+/usr/bin/python3 scripts/test_release.py
 ./tests/integration.sh
 ```
+
+For the Flatpak test, install the matching bundle for your user and run `./tests/integration.sh --flatpak`. This checks the installed version and records from private virtual sources with the normal sandbox permissions. It verifies the duration after a pause and decodes the video and both audio tracks.
 
 Segment tests encode numbered frames and silent audio, decode each file independently and check frame order,
 keyframes, packet counts, sample totals and audio timing at each cut. The long test runs 605 seconds of media
@@ -199,7 +204,7 @@ at 15 fps with two five-minute cuts for WebM VP9 and MP4 H.264 when available. I
 ordered video frames. Additional tests stop exactly on a boundary at 60 fps and verify the decoded sample
 count after splitting 605 seconds of audio-only Opus and FLAC.
 
-The integration script requires Xvfb, xauth, dbus-daemon, gstreamer1.0-tools, pipewire-pulse and WirePlumber with the policy profile. It uses private services, a virtual display, simulated desktop portals, a tray host, silent audio and test-pattern cameras. It checks placement by reading pixels from the decoded video. See the [hardware test notes](docs/testing.md) for separate Logitech BRIO measurements.
+The integration script requires Xvfb, xauth, dbus-daemon, gstreamer1.0-tools, pipewire-pulse and WirePlumber with the policy profile. It uses private services, a virtual display, simulated desktop portals, a tray host, virtual audio devices and test-pattern cameras. It sends a different test signal to each virtual audio device to verify track order and timing across pauses. It checks placement by reading pixels from the decoded video. See the [hardware test notes](docs/testing.md) for separate Logitech BRIO measurements.
 
 When reporting a problem, include the Linux distribution and release, session type, format, steps and relevant diagnostic lines. Remove private paths and device names from the report. [Open an issue](https://github.com/gabriel-moisa/vsar/issues).
 

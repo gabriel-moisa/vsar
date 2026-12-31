@@ -12,7 +12,7 @@ mkdir -p "$dest"
 archive="$dest/vsar-$version.tar.gz"
 tar --sort=name --owner=0 --group=0 --mtime="@${SOURCE_DATE_EPOCH:-0}" \
     --exclude=__pycache__ --exclude='*.pyc' --transform="s,^,vsar-$version/," \
-    -czf "$archive" vsar packaging tests docs LICENSE README.md README.ro.md install.sh build-arch.sh build-rpm.sh build-flatpak.sh
+    -czf "$archive" vsar packaging tests scripts docs LICENSE README.md README.ro.md install.sh build-arch.sh build-rpm.sh build-flatpak.sh
 digest=$(sha256sum "$archive")
 sed "s/@SHA256@/${digest%% *}/" packaging/PKGBUILD.in > "$dest/PKGBUILD"
 cd "$dest"

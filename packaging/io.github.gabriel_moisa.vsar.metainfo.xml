@@ -21,6 +21,9 @@
   <provides><binary>vsar</binary></provides>
   <content_rating type="oars-1.1"/>
   <releases>
+    <release version="0.4.1" date="2026-12-31">
+      <description><p>Keep sound and video synchronized when resuming, save independent tracks without blocking the window and install missing RPM dependencies.</p></description>
+    </release>
     <release version="0.4.0" date="2026-12-31" type="development">
       <description><p>Studio controls, replay, scheduled capture, annotations and recovery.</p></description>
     </release>

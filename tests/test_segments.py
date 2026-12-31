@@ -5,9 +5,10 @@ from math import ceil
 from pathlib import Path
 import subprocess
 import tempfile
+import threading
 import time
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from gi.repository import GLib
 from vsar import media
@@ -53,6 +54,38 @@ def decode_numbers(path):
 
 
 class Segments(unittest.TestCase):
+    def test_stop_with_blocked_pads(self):
+        # No source will accept EOS until every other source and the GTK
+        # caller also reach the rendezvous. A serial stop would deadlock.
+        pipeline = Mock()
+        sources = {name: Mock() for name in ("screen", "audio0", "audio1")}
+        pipeline.get_by_name.side_effect = sources.__getitem__
+        pads = [src.get_static_pad.return_value for src in sources.values()]
+        pending = threading.Barrier(len(pads) + 1, timeout=3)
+
+        def wait_for_others(event):
+            try:
+                pending.wait()
+            except threading.BrokenBarrierError:
+                return False
+            return True
+
+        for pad in pads:
+            pad.push_event.side_effect = wait_for_others
+        with tempfile.TemporaryDirectory() as root, patch.object(media, "build_pipeline", return_value=pipeline):
+            rec = media.Recording(Path(root), 30, ["monitor", "mic"], None, Mock(), Mock(), separate=True)
+            rec.playing = True
+            try:
+                rec.stop()
+                rec.stop()
+                pending.wait()
+                self.assertFalse(rec.set_paused(True))
+                for pad in pads:
+                    pad.push_event.assert_called_once()
+                    self.assertEqual(pad.push_event.call_args.args[0].type, Gst.EventType.EOS)
+            finally:
+                rec.finish("test interrupted")
+
     def test_pause_content(self):
         # Only the paused interval contains white frames and a test signal.
         # Decode the result to detect leaks, including queued buffers on resume.

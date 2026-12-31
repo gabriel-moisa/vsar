@@ -19,7 +19,7 @@ trap 'rm -r -- "$work"' EXIT
 base="vsar-$upstream"
 mkdir "$work/$base"
 tar --exclude=__pycache__ --exclude='*.pyc' -cf "$work/source.tar" \
-    vsar packaging tests docs LICENSE README.md README.ro.md install.sh build-deb.sh build-arch.sh build-rpm.sh build-flatpak.sh
+    vsar packaging tests scripts docs LICENSE README.md README.ro.md install.sh build-deb.sh build-arch.sh build-rpm.sh build-flatpak.sh
 tar -xf "$work/source.tar" -C "$work/$base"
 tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$release" \
     -C "$work" -cJf "$work/vsar_${upstream}.orig.tar.xz" "$base"

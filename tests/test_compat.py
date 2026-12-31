@@ -47,6 +47,14 @@ class Compatibility(unittest.TestCase):
         with patch.dict(os.environ, XDG_CURRENT_DESKTOP="KDE"):
             self.assertIn("xdg-desktop-portal-kde", packages.portal_hint())
 
+    def test_flatpak_pipewire_uses_the_portal(self):
+        with patch("vsar.compat.os.path.exists", side_effect=lambda path: path == "/.flatpak-info"), \
+                patch("vsar.compat.subprocess.run") as run:
+            state, message = compat.pipewire_status()
+            self.assertEqual(state, "info")
+            self.assertIn("portal", message)
+            run.assert_not_called()
+
     def test_missing_python_modules(self):
         with patch("vsar.compat.dependencies", return_value=["python3-gi"]):
             self.assertEqual(compat.report()[-1], ("stop", "Required dependencies", "python3-gi"))

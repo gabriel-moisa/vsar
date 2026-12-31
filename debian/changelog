@@ -1,3 +1,14 @@
+vsar (0.4.1-1) UNRELEASED; urgency=medium
+
+  * Use the recording clock for live audio and the elapsed timer.
+  * Drain active streams independently on stop and test separate tracks.
+  * Keep audio packets continuous across repeated pauses.
+  * Complete RPM requirements for Cairo and GStreamer overlays.
+  * Verify the Flatpak contents and reuse an installed GNOME runtime offline.
+  * Add a signing option for RPM copies and the final release manifest.
+
+ -- Gabriel Moisa <36522568+gabriel-moisa@users.noreply.github.com>  Thu, 31 Dec 2026 01:39:00 +0200
+
 vsar (0.4.0-1) UNRELEASED; urgency=medium
 
   * Add Studio, replay, recovery, scheduling, presentations and audio controls.

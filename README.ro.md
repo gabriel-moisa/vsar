@@ -8,7 +8,7 @@ Capturi de ecran și înregistrări video pentru Linux. Prima versiune vizează 
 
 ## Instalare și pornire
 
-Începând cu versiunea 0.4.0, caută fișierul `install-vsar.sh` în [ultima versiune publicată](https://github.com/gabriel-moisa/vsar/releases/latest). Pe Ubuntu, Debian, CachyOS, Arch Linux, Fedora sau openSUSE deschide un terminal într-un director nou și rulează comanda completă de descărcare și instalare.
+Începând cu versiunea 0.4.1, caută fișierul `install-vsar.sh` în [ultima versiune publicată](https://github.com/gabriel-moisa/vsar/releases/latest). Pe Ubuntu, Debian, CachyOS, Arch Linux, Fedora sau openSUSE deschide un terminal într-un director nou și rulează comanda completă de descărcare și instalare.
 
 ```sh
 curl -fLSs https://github.com/gabriel-moisa/vsar/releases/latest/download/install-vsar.sh -o install-vsar.sh && sh install-vsar.sh
@@ -18,11 +18,13 @@ Dacă lipsește curl pe Ubuntu, instalează-l întâi cu `sudo apt update && sud
 
 Folosește `sh install-vsar.sh --download-only` pentru a păstra pachetul, `--verify-only` pentru a verifica descărcarea sau `--flatpak` pentru Flatpak pe x86-64. Pe alt calculator copiază scriptul și pachetul potrivit în același director și rulează `sh install-vsar.sh --local`. Managerul de pachete poate avea nevoie de internet pentru dependențe.
 
+Pentru Flatpak, copiază instalatorul și pachetul x86-64 în același director și rulează `sh install-vsar.sh --local --flatpak` într-un terminal. Instalarea funcționează fără internet dacă ai deja mediul GNOME 50 pentru Flatpak. Dacă lipsește, permite descărcarea lui.
+
 Pornește **VSAR** din meniu sau cu `vsar`. Verifică instalarea cu `vsar --version` și `vsar --check`.
 
 ### Instalare din proiect
 
-Versiunea locală 0.4.0 se instalează cu `./install.sh` din proiect. Scriptul folosește pachetul din `dist/` sau îl construiește dacă lipsește. Pornești **VSAR** din meniul de aplicații sau cu `vsar` din orice director. Verifică versiunea instalată cu `vsar --version`. Pachetele locale sunt nesemnate. Versiunea publică poate fi mai veche.
+Versiunea locală 0.4.1 se instalează cu `./install.sh` din proiect. Scriptul folosește pachetul din `dist/` sau îl construiește dacă lipsește. Pornești **VSAR** din meniul de aplicații sau cu `vsar` din orice director. Verifică versiunea instalată cu `vsar --version`. Pachetele locale sunt nesemnate. Versiunea publică poate fi mai veche.
 
 ### CachyOS și Arch Linux
 
@@ -35,7 +37,7 @@ vsar --check
 vsar
 ```
 
-Scriptul instalează pachetul local sau îl construiește cu makepkg. Poți instala pachetul descărcat și cu `sudo pacman -U ./vsar-0.4.0-1-any.pkg.tar.zst`. Pacman cere autorizare pentru instalarea dependențelor și a aplicației. Pentru a construi doar pachetul, rulează `./build-arch.sh`. Pentru dezinstalare folosește `sudo pacman -R vsar`.
+Scriptul instalează pachetul local sau îl construiește cu makepkg. Poți instala pachetul descărcat și cu `sudo pacman -U ./vsar-0.4.1-1-any.pkg.tar.zst`. Pacman cere autorizare pentru instalarea dependențelor și a aplicației. Pentru a construi doar pachetul, rulează `./build-arch.sh`. Pentru dezinstalare folosește `sudo pacman -R vsar`.
 
 Pentru captură ai nevoie de portalul potrivit mediului grafic. Plasma folosește `xdg-desktop-portal-kde`, GNOME folosește `xdg-desktop-portal-gnome`, Hyprland folosește `xdg-desktop-portal-hyprland`, iar Sway folosește `xdg-desktop-portal-wlr`. Portalul decide dacă poți selecta o singură fereastră. Pentru sunet ai nevoie de PulseAudio sau `pipewire-pulse`. Pachetele opționale `ffmpeg` și `v4l-utils` oferă codare H.264 și comenzi pentru cameră.
 
@@ -50,7 +52,7 @@ cere autorizare prin sudo și lasă APT să rezolve dependențele. Dacă ai desc
 un terminal în folderul acestuia și rulează comanda de mai jos, adaptând numele fișierului la versiunea descărcată.
 
 ```sh
-sudo apt install ./vsar_0.4.0-1_all.deb
+sudo apt install ./vsar_0.4.1-1_all.deb
 ```
 
 Pornește **VSAR** din meniu sau prin comanda `vsar`. Pentru diagnostic folosește `vsar --check`. Dezinstalarea cu `sudo apt remove vsar` păstrează capturile personale. Pachetul local nu adaugă depozite, nu pornește servicii proprii și nu instalează actualizări automate.
@@ -61,9 +63,9 @@ Licența aplicației este [MIT](LICENSE). Proiectul a fost realizat prin „vibe
 
 ### Fedora, openSUSE și Flatpak
 
-În Fedora, folosește `sudo dnf install ./dist/rpm/fedora/vsar-0.4.0-1.fedora.noarch.rpm`. În openSUSE, folosește `sudo zypper install ./dist/rpm/opensuse/vsar-0.4.0-1.opensuse.noarch.rpm`. Construiești pachetele cu rpmbuild și `./build-rpm.sh fedora` sau `./build-rpm.sh opensuse`. Testarea pe desktopurile acestor distribuții rămâne de făcut.
+În Fedora, folosește `sudo dnf install ./dist/rpm/fedora/vsar-0.4.1-1.fedora.noarch.rpm`. În openSUSE, folosește `sudo zypper install ./dist/rpm/opensuse/vsar-0.4.1-1.opensuse.noarch.rpm`. Construiești pachetele cu rpmbuild și `./build-rpm.sh fedora` sau `./build-rpm.sh opensuse`. Pentru o versiune semnată, [verifică întâi cheia și pachetul RPM](docs/releases.md#rpm-signatures). Actualizarea prin Zypper fără intervenție cere o cheie de semnare de încredere. Am [testat pe Fedora și openSUSE](docs/testing.md) cu dispozitive virtuale. Pe aceste două distribuții rămân de verificat sesiunile grafice complete și dispozitivele fizice.
 
-Instalează Flatpak cu `flatpak install --user ./dist/flatpak/vsar-0.4.0-x86_64.flatpak`. Pornește aplicația din meniu sau cu `flatpak run io.github.gabriel_moisa.vsar`. Pentru construire folosește runtime-ul GNOME 50 și `./build-flatpak.sh`. Aplicația are acces la directorul video, sunet, accelerare grafică, portaluri și rețea pentru actualizări. Accesul direct la cameră și pictograma din bara de sistem pot lipsi. Pentru V4L2 recomandăm pachetul nativ.
+Instalează Flatpak cu `flatpak install --user ./dist/flatpak/vsar-0.4.1-x86_64.flatpak`. Pornește aplicația din meniu sau cu `flatpak run io.github.gabriel_moisa.vsar`. Pentru construire folosește runtime-ul GNOME 50 și `./build-flatpak.sh`. Aplicația are acces la directorul video, sunet, accelerare grafică, portaluri și rețea pentru actualizări. Accesul direct la cameră și pictograma din bara de sistem pot lipsi. Pentru V4L2 recomandăm pachetul nativ.
 
 ## Actualizări
 
@@ -95,7 +97,7 @@ Testele pentru VSAR 0.2.0 au rulat pe o gazdă Ubuntu 26.04, cu Python, bibliote
 
 Pe 22.04, VSAR folosește selectorul de foldere disponibil în GTK 4.6. [Gtk.FileDialog](https://docs.gtk.org/gtk4/class.FileDialog.html) este disponibil din GTK 4.10. Versiunea testată de `mp4mux` din 22.04 nu acceptă VP9 în MP4. Profilul MP4 cu H.264 și AAC funcționează pe toate cele trei configurații testate.
 
-## Studio în versiunea 0.4.0
+## Studio
 
 - **Captură** controlează calitatea video, minimizarea, programarea la ora locală (`AAAA-LL-ZZ HH:MM`) și oprirea după un număr de minute de înregistrare efectivă. Păstrează aplicația deschisă și calculatorul treaz. Portalul poate cere alegerea ecranului la pornire. Timpul rămas pe disc se estimează din dimensiunea fișierului, cu o rezervă de 512 MiB.
 - **Reluare instantanee** păstrează ultimele 30, 60 sau 120 de secunde în locul întregii înregistrări. Alege WebM și fișier unic. **Ctrl+B** salvează ultimele segmente complete. Oprirea salvează și ultima secvență. Durata depinde de cadrele-cheie, de obicei la aproximativ două secunde. Sunt necesare FFmpeg și ffprobe.
@@ -206,8 +208,10 @@ fps cu oprire exact pe limita dintre segmente. Testul necesită FFmpeg.
 
 Din directorul proiectului, rulează `/usr/bin/python3 -m unittest tests.test_compat` pentru verificările de compatibilitate și `./tests/integration.sh` pentru integrare. Testul de integrare folosește pe gazdă și `pipewire-pulse`, `wireplumber` cu profilul policy, `gstreamer1.0-tools`, `dbus-daemon`, `xvfb` și `xauth`.
 
+Verifică instalatorul și pregătirea pachetelor cu `/usr/bin/python3 scripts/test_release.py`. Pentru Flatpak, instalează versiunea corespunzătoare pentru utilizatorul tău și rulează `./tests/integration.sh --flatpak`. Testul folosește permisiunile obișnuite ale aplicației, verifică durata după pauză și decodează imaginea și ambele piste audio.
+
 Testul pornește un afișaj virtual și instanțe private D-Bus, PipeWire și WirePlumber. Simulează portalul,
-furnizează o imagine în mișcare și dispozitive audio virtuale silențioase. Controlează interfața GTK și
+furnizează o imagine în mișcare și dispozitive audio virtuale. Trimite câte un semnal diferit fiecărui dispozitiv virtual pentru a verifica ordinea pistelor și sincronizarea după pauză. Controlează interfața GTK și
 verifică fișierele cu ffprobe și FFmpeg. Verifică pictograma din bară, ascunderea ferestrei, salvarea la
 ieșire și poziția camerei virtuale în fișierul rezultat. Acoperă captura PNG, anularea, alegerea surselor,
 decuparea, numărătoarea inversă, cele trei frecvențe video, profilurile disponibile, mixarea, captura fără

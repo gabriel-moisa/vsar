@@ -18,21 +18,21 @@ VSAR uses Debian source format 3.0 (quilt), debhelper and private Python modules
 sudo apt install build-essential dpkg-dev debhelper dh-python desktop-file-utils appstream lintian
 sudo apt build-dep ./
 ./build-deb.sh
-lintian dist/vsar_0.4.0-1_*.changes
+lintian dist/vsar_0.4.1-1_*.changes
 appstreamcli validate --no-net --pedantic packaging/*.metainfo.xml
-dpkg-deb --info dist/vsar_0.4.0-1_all.deb
+dpkg-deb --info dist/vsar_0.4.1-1_all.deb
 ```
 
 The build script stages a clean tree and writes the binary package, source package and build records into `dist/`. Keep the original and Debian tarballs beside the `.dsc`. To verify that these files alone are sufficient to build the package, extract and rebuild them in a fresh directory.
 
 ```sh
 work=$(mktemp -d)
-dpkg-source -x dist/vsar_0.4.0-1.dsc "$work/vsar-0.4.0"
-(cd "$work/vsar-0.4.0" && dpkg-buildpackage -b -us -uc)
-cmp dist/vsar_0.4.0-1_all.deb "$work/vsar_0.4.0-1_all.deb"
+dpkg-source -x dist/vsar_0.4.1-1.dsc "$work/vsar-0.4.1"
+(cd "$work/vsar-0.4.1" && dpkg-buildpackage -b -us -uc)
+cmp dist/vsar_0.4.1-1_all.deb "$work/vsar_0.4.1-1_all.deb"
 ```
 
-Run the [test suite](../README.md#testing). In a disposable VM, run the installed-package tests with `autopkgtest dist/vsar_0.4.0-1_all.deb . -- null`. Also install with `./install.sh`, check the launcher and tray, and exercise the real ScreenCast and Screenshot portals. Record and replay an audio/video session on each target desktop. Remove with `sudo apt remove vsar` and check that user captures remain intact.
+Run the [test suite](../README.md#testing). In a disposable VM, run the installed-package tests with `autopkgtest dist/vsar_0.4.1-1_all.deb . -- null`. Also install with `./install.sh`, check the launcher and tray, and exercise the real ScreenCast and Screenshot portals. Record and replay an audio/video session on each target desktop. Remove with `sudo apt remove vsar` and check that user captures remain intact.
 
 ## Rebuild the proposed Debian source
 

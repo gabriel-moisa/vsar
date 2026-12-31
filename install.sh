@@ -18,7 +18,11 @@ if [ "${1:-}" = --flatpak ]; then
         [ "$#" -eq 1 ] && [ -f "$1" ] || { echo "Expected one VSAR Flatpak bundle." >&2; exit 1; }
         file=$1
     fi
-    exec flatpak --user install --reinstall "$file"
+    set -- install --user --reinstall
+    if flatpak info "org.gnome.Platform//${VSAR_GNOME_BRANCH:-50}" >/dev/null 2>&1; then
+        set -- "$@" --no-deps --no-related
+    fi
+    exec flatpak "$@" "$file"
 fi
 if [ -f /etc/arch-release ] || [ -f /etc/cachyos-release ] ||
    { [ -f /etc/pacman.conf ] && [ ! -f /etc/debian_version ]; }; then

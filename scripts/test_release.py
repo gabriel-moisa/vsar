@@ -1,13 +1,78 @@
 """Run without administrator privileges, network, or a particular Linux distribution."""
+import hashlib
 import os
 from pathlib import Path
 import runpy
 import subprocess
+import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 prepare = runpy.run_path(str(Path(__file__).with_name('prepare-release.py')))
 VERSION = prepare['VERSION']
+
+
+class Staging(unittest.TestCase):
+    def setUp(self):
+        work = tempfile.TemporaryDirectory()
+        self.addCleanup(work.cleanup)
+        self.dist = Path(work.name)
+        self.output = self.dist / 'release'
+        self.files, self.sources = prepare['inputs'](self.dist)
+        for path in [*self.files.values(), *self.sources]:
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(path.name.encode())
+
+    def test_signed_copies_are_hashed_after_signing(self):
+        # All signing commands are simulated. No real keyring is accessed.
+        commands = []
+        key = 'A' * 40
+
+        def capture(args, **kwargs):
+            commands.append(Path(args[0]).name)
+            if args[0] == 'rpmsign':
+                self.assertIn('--rpmv4', args)
+                self.assertIn(key, args)
+                with args[-1].open('ab') as rpm:
+                    rpm.write(b'-signed')
+            elif commands[-1] == 'sign-release.sh':
+                self.assertTrue((self.output / 'VSAR-SHA256SUMS').is_file())
+                self.assertEqual(args[-1], key)
+
+        self.output.mkdir()
+        with patch.object(subprocess, 'run', side_effect=capture):
+            prepare['stage'](self.dist, self.output, key)
+        self.assertEqual(commands.count('rpmsign'), 2)
+        self.assertEqual(commands[-1], 'sign-release.sh')
+        installer = (self.output / 'install-vsar.sh').read_text()
+        sums = (self.output / 'VSAR-SHA256SUMS').read_text().splitlines()
+        self.assertEqual(len(sums), 11)
+        for name, original in self.files.items():
+            contents = original.name.encode()
+            self.assertEqual(original.read_bytes(), contents)
+            if name in ('FEDORA', 'OPENSUSE'):
+                contents += b'-signed'
+            digest = hashlib.sha256(contents).hexdigest()
+            self.assertIn(digest, installer)
+            self.assertIn(f'{digest}  {original.name}', sums)
+
+    def test_incomplete_or_failed_release_stays_private(self):
+        command = [sys.executable, Path(__file__).with_name('prepare-release.py'),
+                   '--dist', self.dist, '--output', self.output]
+        for problem in ('bad key', 'missing file', 'symlink'):
+            with self.subTest(problem=problem):
+                extra = []
+                if problem == 'bad key':
+                    extra = ['--sign-with', 'invalid']
+                elif problem == 'missing file':
+                    self.sources[0].unlink()
+                else:
+                    self.sources[0].unlink(missing_ok=True)
+                    self.sources[0].symlink_to(self.sources[1])
+                result = subprocess.run([*command, *extra], capture_output=True)
+                self.assertNotEqual(result.returncode, 0)
+                self.assertFalse(self.output.exists())
 
 
 class Installer(unittest.TestCase):
@@ -70,6 +135,28 @@ cp "$STORE/${2##*/}" "$2"
     def test_flatpak(self):
         self.invoke('unknown', '--flatpak')
         self.assertIn('flatpak install --user', self.log.read_text())
+        self.assertNotIn('--no-deps', self.log.read_text())
+
+    def test_local_flatpak_with_and_without_runtime(self):
+        self.command('curl', 'exit 9')
+        self.command('flatpak', """
+if [ "$1" = info ]; then
+    test "$2" = org.gnome.Platform//50
+    test "$RUNTIME" = present
+    exit
+fi
+echo "$*" >>manager.log
+""")
+        for state in ('present', 'absent'):
+            with self.subTest(runtime=state):
+                self.env['RUNTIME'] = state
+                self.invoke('unknown', '--local', '--flatpak')
+                args = self.log.read_text().split()
+                self.assertEqual(args[:3], ['install', '--user', '--reinstall'])
+                self.assertEqual('--no-deps' in args, state == 'present')
+                self.assertEqual('--no-related' in args, state == 'present')
+                self.assertTrue(args[-1].endswith('/flatpak.pkg'))
+                self.log.unlink()
 
     def test_bad_input_and_bad_download(self):
         self.invoke('unknown', success=False)

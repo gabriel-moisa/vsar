@@ -89,7 +89,13 @@ case "$kind" in
     fedora) admin dnf install "$work/$file" ;;
     opensuse) admin zypper install "$work/$file" ;;
     flatpak)
-        flatpak install --user --reinstall "$work/$file"
+        # A local bundle can otherwise fetch its runtime repository's URL
+        # even when this GNOME platform is already installed.
+        set -- install --user --reinstall
+        if [ "$local_files" = yes ] && flatpak info org.gnome.Platform//50 >/dev/null 2>&1; then
+            set -- "$@" --no-deps --no-related
+        fi
+        flatpak "$@" "$work/$file"
         echo 'Open VSAR from the applications menu or run flatpak run io.github.gabriel_moisa.vsar'
         exit 0 ;;
 esac
